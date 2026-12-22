@@ -1,0 +1,2767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>HKDSE S.4 Salt Preparation — 3D Stoichiometric Particle Lab</title>
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<style>
+  :root {
+    --bg-dark: #09101d;
+    --card-bg: rgba(255, 255, 255, 0.96);
+    --card-border: rgba(148, 163, 184, 0.42);
+    --text-main: #0f172a;
+    --text-sub: #475569;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --emerald: #059669;
+    --yt-red: #ef4444;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--bg-dark);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    user-select: none;
+  }
+  #renderCanvas {
+    width: 100%; height: 100%; display: block; touch-action: none; outline: none;
+  }
+
+  /* 2D Crisp Vector HTML Particle Labels Layer */
+  #labelLayer {
+    position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2;
+  }
+  .p-tag {
+    position: absolute; left: 0; top: 0;
+    transform: translate(-50%, -100%);
+    background: rgba(15, 23, 42, 0.88);
+    color: #ffffff;
+    border: 1px solid rgba(148, 163, 184, 0.55);
+    border-radius: 6px;
+    padding: 1.5px 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+    will-change: transform, opacity;
+  }
+  .p-tag.solid-tag {
+    background: rgba(30, 41, 59, 0.93);
+    border-color: rgba(96, 165, 250, 0.78);
+    color: #e0f2fe;
+    font-size: 11px;
+  }
+  .p-tag.coat-tag {
+    background: rgba(120, 53, 15, 0.96);
+    border-color: #fbbf24;
+    color: #fef3c7;
+  }
+  .p-tag.gas-tag {
+    background: rgba(14, 116, 144, 0.92);
+    border-color: #67e8f9;
+    color: #ecfeff;
+  }
+
+  /* HUD Overlay */
+  #hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 5;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 10px 14px;
+  }
+
+  .top-bar {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand-box {
+    pointer-events: auto;
+    background: rgba(15, 23, 42, 0.90);
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    backdrop-filter: blur(10px);
+    color: #f8fafc; padding: 8px 13px; border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+  }
+  .brand-title { font-size: 14px; font-weight: 700; letter-spacing: 0.2px; }
+  .brand-sub { font-size: 11px; color: #38bdf8; font-weight: 600; margin-top: 2px; }
+
+  /* Clean Equations & Stoichiometric Mole Panel */
+  .eq-panel {
+    pointer-events: auto; flex: 1; min-width: 280px; max-width: 680px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(56, 189, 248, 0.42);
+    backdrop-filter: blur(10px);
+    color: #f8fafc; padding: 9px 14px; border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.42);
+  }
+  .eq-row {
+    display: flex; align-items: baseline; gap: 8px;
+    padding: 3px 0;
+  }
+  .eq-row + .eq-row {
+    border-top: 1px dashed rgba(148, 163, 184, 0.2);
+  }
+  .eq-tag {
+    font-size: 10.5px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.5px; color: #38bdf8; min-width: 122px; flex-shrink: 0;
+  }
+  .eq-tag.ionic { color: #fbbf24; }
+  .eq-val {
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 15px; font-weight: 700; color: #f8fafc;
+    letter-spacing: 0.2px; line-height: 1.3;
+  }
+  .eq-val.ionic { color: #fef08a; }
+  .inv-bar {
+    margin-top: 5px; padding-top: 5px;
+    border-top: 1px solid rgba(148, 163, 184, 0.24);
+    font-size: 11px; color: #cbd5e1; display: flex; flex-wrap: wrap; gap: 12px;
+  }
+  .inv-bar b { color: #93c5fd; }
+
+  .top-actions { pointer-events: auto; display: flex; gap: 7px; flex-wrap: wrap; }
+  .hud-btn {
+    background: rgba(30, 41, 59, 0.92); color: #f1f5f9;
+    border: 1px solid rgba(148, 163, 184, 0.38);
+    padding: 8px 11px; border-radius: 10px; font-size: 11.5px; font-weight: 700;
+    cursor: pointer; transition: 0.15s;
+  }
+  .hud-btn:hover { background: rgba(51, 65, 85, 0.98); }
+  .hud-btn.danger { border-color: rgba(248, 113, 113, 0.55); color: #fecaca; }
+  .hud-btn.danger:hover { background: #991b1b; color: #fff; }
+
+  /* Bottom Area: Smooth 60fps Event-Driven Timeline + Reagent Cards */
+  .bottom-area {
+    display: flex; flex-direction: column; gap: 7px; width: 100%;
+  }
+
+  .player-dock {
+    pointer-events: auto;
+    align-self: center;
+    width: min(740px, 96vw);
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    backdrop-filter: blur(12px);
+    border-radius: 14px;
+    padding: 7px 14px 8px;
+    color: #f8fafc;
+    box-shadow: 0 8px 26px rgba(0,0,0,0.5);
+  }
+  .scrubber-wrap {
+    position: relative; width: 100%; height: 18px;
+    display: flex; align-items: center; margin-bottom: 4px;
+  }
+  #timelineRange {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 5px; border-radius: 999px;
+    background: rgba(148, 163, 184, 0.3); outline: none; cursor: pointer; z-index: 2;
+  }
+  #timelineRange::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 15px; height: 15px; border-radius: 50%;
+    background: var(--yt-red); border: 2px solid #ffffff;
+    box-shadow: 0 1px 5px rgba(0,0,0,0.6); cursor: grab; transition: transform 0.1s;
+  }
+  #timelineRange::-webkit-slider-thumb:hover { transform: scale(1.2); }
+  #chapterTicks {
+    position: absolute; left: 7px; right: 7px; top: 50%;
+    transform: translateY(-50%); height: 5px; pointer-events: none; z-index: 3;
+  }
+  .chap-dot {
+    position: absolute; top: -2px; width: 4px; height: 9px; border-radius: 2px;
+    background: #fbbf24; transform: translateX(-50%);
+    pointer-events: auto; cursor: pointer; box-shadow: 0 0 4px rgba(0,0,0,0.7);
+  }
+  .chap-dot:hover::after {
+    content: attr(data-tip); position: absolute; bottom: 14px; left: 50%;
+    transform: translateX(-50%); background: #0f172a; color: #fef3c7;
+    border: 1px solid #fbbf24; padding: 2px 7px; border-radius: 5px;
+    font-size: 10.5px; font-weight: 700; white-space: nowrap;
+  }
+
+  .player-controls {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap;
+  }
+  .p-left, .p-right { display: flex; align-items: center; gap: 7px; }
+  .ctrl-btn {
+    background: rgba(51, 65, 85, 0.85); color: #f8fafc;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 7px; padding: 4px 9px; font-size: 11.5px; font-weight: 700;
+    cursor: pointer; transition: 0.12s;
+  }
+  .ctrl-btn:hover { background: #3b82f6; border-color: #60a5fa; }
+  .status-pill {
+    font-size: 10.5px; font-weight: 800; padding: 2.5px 8px; border-radius: 6px;
+    background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.4);
+  }
+  .status-pill.recording {
+    background: rgba(239, 68, 68, 0.22); color: #fca5a5; border-color: rgba(248, 113, 113, 0.55);
+  }
+  .status-pill.replay {
+    background: rgba(245, 158, 11, 0.22); color: #fcd34d; border-color: rgba(251, 191, 36, 0.55);
+  }
+  .time-readout {
+    font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+    color: #cbd5e1; min-width: 88px;
+  }
+
+  .speed-group {
+    display: flex; align-items: center; gap: 5px;
+    background: rgba(30, 41, 59, 0.9); padding: 3px 8px; border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+  }
+  .speed-lbl { font-size: 11px; color: #94a3b8; font-weight: 700; }
+  .spd-chip {
+    background: transparent; color: #cbd5e1; border: none;
+    border-radius: 5px; padding: 3px 6px; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .spd-chip.active { background: #2563eb; color: #fff; }
+  #speedRange { width: 68px; height: 4px; cursor: pointer; accent-color: #38bdf8; }
+  #speedVal { font-size: 11px; font-weight: 800; color: #38bdf8; min-width: 36px; text-align: right; }
+
+  .bottom-row {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    gap: 12px; width: 100%;
+  }
+  .reagent-card {
+    pointer-events: auto;
+    width: 365px; max-width: 47vw;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 9px 11px;
+    color: var(--text-main);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+    max-height: 45vh; overflow-y: auto;
+  }
+  .card-header {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 6px; margin-bottom: 5px;
+  }
+  .beaker-tag {
+    font-size: 10.5px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.6px; padding: 2px 7px; border-radius: 6px;
+    background: #dbeafe; color: #1e40af;
+  }
+  .beaker-tag.right { background: #dcfce7; color: #166534; }
+  .mole-rule-tag {
+    font-size: 10px; font-weight: 700; color: #64748b;
+  }
+
+  .formula-preview {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #f1f5f9; border-radius: 10px; padding: 6px 10px; margin-bottom: 6px;
+    border: 1px solid #e2e8f0;
+  }
+  .formula-main { font-size: 15.5px; font-weight: 800; color: #0f172a; }
+  .formula-meta { font-size: 10.5px; color: var(--text-sub); margin-top: 1px; }
+  .color-dot {
+    width: 17px; height: 17px; border-radius: 50%;
+    border: 2px solid #cbd5e1; flex-shrink: 0;
+  }
+
+  .add-btn-group { display: flex; gap: 5px; margin-bottom: 6px; }
+  .add-btn {
+    flex: 1; border: none; border-radius: 8px; padding: 7px 6px;
+    font-size: 11.5px; font-weight: 800; cursor: pointer;
+    color: #fff; background: var(--accent); transition: 0.15s;
+  }
+  .add-btn:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); }
+  .add-btn.mol1 { background: #0284c7; }
+  .add-btn.mol1:hover:not(:disabled) { background: #0369a1; }
+  .add-btn.excess { background: var(--emerald); }
+  .add-btn.excess:hover:not(:disabled) { background: #047857; }
+  .add-btn:disabled { background: #94a3b8; cursor: not-allowed; opacity: 0.65; }
+
+  .tabs {
+    display: flex; gap: 4px; background: #e2e8f0; padding: 3px;
+    border-radius: 9px; margin-bottom: 6px;
+  }
+  .tab-btn {
+    flex: 1; border: none; background: transparent; padding: 4px 4px;
+    font-size: 10.5px; font-weight: 700; color: #475569; border-radius: 7px;
+    cursor: pointer; transition: 0.12s;
+  }
+  .tab-btn.active { background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+
+  .sec-title {
+    font-size: 9.5px; font-weight: 700; color: #64748b;
+    text-transform: uppercase; margin: 3px 0 3px; letter-spacing: 0.4px;
+  }
+  .pill-grid { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+  .ion-pill {
+    border: 1px solid #cbd5e1; background: #ffffff; color: #1e293b;
+    border-radius: 7px; padding: 3px 6px; font-size: 11px; font-weight: 700;
+    cursor: pointer; transition: 0.12s;
+  }
+  .ion-pill:hover { border-color: #60a5fa; background: #eff6ff; }
+  .ion-pill.selected { background: #1d4ed8; color: #ffffff; border-color: #1d4ed8; }
+  .warn-note {
+    font-size: 10.5px; color: #92400e; background: #fef3c7;
+    border: 1px solid #fde68a; border-radius: 8px; padding: 5px 8px;
+    margin-bottom: 6px; display: none;
+  }
+
+  @media (max-width: 860px) {
+    .reagent-card { width: 305px; padding: 8px; max-height: 40vh; }
+    .eq-val { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="renderCanvas"></canvas>
+<div id="labelLayer"></div>
+
+<div id="hud">
+  <div class="top-bar">
+    <div class="brand-box">
+      <div class="brand-title">🧪 HKDSE S.4 Salt Preparation 3D Lab</div>
+      <div class="brand-sub">Exact Scale: 0.1 mol = 1 Particle</div>
+    </div>
+
+    <div class="eq-panel" id="eqPanel">
+      <div class="eq-row">
+        <span class="eq-tag">Chemical Equation:</span>
+        <span class="eq-val" id="chemEqText">—</span>
+      </div>
+      <div class="eq-row">
+        <span class="eq-tag ionic">Ionic Equation:</span>
+        <span class="eq-val ionic" id="ionicEqText">—</span>
+      </div>
+      <div class="inv-bar">
+        <span><b>(aq) Ions:</b> <span id="invAq">None</span></span>
+        <span><b>(s) Solid:</b> <span id="invSolid">None</span></span>
+        <span><b>(g) Gas:</b> <span id="invGas">None</span></span>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button class="hud-btn" id="toggleEqBtn">Equations: ON</button>
+      <button class="hud-btn" id="toggleLabelsBtn">Labels: ON</button>
+      <button class="hud-btn danger" id="resetBtn">Reset</button>
+    </div>
+  </div>
+
+  <div class="bottom-area">
+    <!-- 60fps Zero-Lag Event-Driven Timeline Scrubber & Slow-Mo Bar -->
+    <div class="player-dock">
+      <div class="scrubber-wrap">
+        <input type="range" id="timelineRange" min="0" max="0" step="1" value="0" />
+        <div id="chapterTicks"></div>
+      </div>
+      <div class="player-controls">
+        <div class="p-left">
+          <button class="ctrl-btn" id="playPauseBtn">⏸ Pause</button>
+          <button class="ctrl-btn" id="prevStepBtn" title="Rewind to previous addition">⏮ Prev Step</button>
+          <button class="ctrl-btn" id="endStepBtn" title="Jump to latest state">⏭ Latest</button>
+          <span class="status-pill" id="statusPill">✓ Ready</span>
+          <span class="time-readout" id="timeReadout">0.0s / 0.0s</span>
+        </div>
+        <div class="p-right">
+          <div class="speed-group">
+            <span class="speed-lbl">Speed:</span>
+            <button class="spd-chip" onclick="setSimSpeed(0.25)">0.25×</button>
+            <button class="spd-chip" onclick="setSimSpeed(0.5)">0.5×</button>
+            <button class="spd-chip active" onclick="setSimSpeed(1.0)">1×</button>
+            <button class="spd-chip" onclick="setSimSpeed(1.5)">1.5×</button>
+            <input type="range" id="speedRange" min="0.15" max="1.5" step="0.05" value="1.0" />
+            <span id="speedVal">1.00×</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-row">
+      <div class="reagent-card" id="cardLeft"></div>
+      <div class="reagent-card" id="cardRight"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   1. HKDSE CHEMICAL DATABASE (ORDERED EXACTLY AS SPECIFIED)
+   ========================================================================= */
+const CATIONS = [
+  { id: 'H+',    label: 'H⁺',    charge: 1, sym: 'H',   poly: false, color: '#ef4444' },
+  { id: 'NH4+',  label: 'NH₄⁺',  charge: 1, sym: 'NH₄', poly: true,  color: '#06b6d4' },
+  { id: 'K+',    label: 'K⁺',    charge: 1, sym: 'K',   poly: false, color: '#a855f7' },
+  { id: 'Na+',   label: 'Na⁺',   charge: 1, sym: 'Na',  poly: false, color: '#f59e0b' },
+  { id: 'Ba2+',  label: 'Ba²⁺',  charge: 2, sym: 'Ba',  poly: false, color: '#14b8a6' },
+  { id: 'Ca2+',  label: 'Ca²⁺',  charge: 2, sym: 'Ca',  poly: false, color: '#fb7185' },
+  { id: 'Mg2+',  label: 'Mg²⁺',  charge: 2, sym: 'Mg',  poly: false, color: '#10b981' },
+  { id: 'Al3+',  label: 'Al³⁺',  charge: 3, sym: 'Al',  poly: false, color: '#cbd5e1' },
+  { id: 'Zn2+',  label: 'Zn²⁺',  charge: 2, sym: 'Zn',  poly: false, color: '#94a3b8' },
+  { id: 'Fe2+',  label: 'Fe²⁺',  charge: 2, sym: 'Fe',  poly: false, color: '#84cc16' },
+  { id: 'Pb2+',  label: 'Pb²⁺',  charge: 2, sym: 'Pb',  poly: false, color: '#64748b' },
+  { id: 'Cu2+',  label: 'Cu²⁺',  charge: 2, sym: 'Cu',  poly: false, color: '#3b82f6' },
+  { id: 'Ag+',   label: 'Ag⁺',   charge: 1, sym: 'Ag',  poly: false, color: '#e2e8f0' }
+];
+
+const ANIONS = [
+  { id: 'O2-',   label: 'O²⁻',    charge: 2, sym: 'O',    poly: false, color: '#f97316' },
+  { id: 'OH-',   label: 'OH⁻',    charge: 1, sym: 'OH',   poly: true,  color: '#ec4899' },
+  { id: 'Cl-',   label: 'Cl⁻',    charge: 1, sym: 'Cl',   poly: false, color: '#22c55e' },
+  { id: 'Br-',   label: 'Br⁻',    charge: 1, sym: 'Br',   poly: false, color: '#d97706' },
+  { id: 'I-',    label: 'I⁻',     charge: 1, sym: 'I',    poly: false, color: '#eab308' },
+  { id: 'NO3-',  label: 'NO₃⁻',   charge: 1, sym: 'NO₃',  poly: true,  color: '#6366f1' },
+  { id: 'SO42-', label: 'SO₄²⁻',  charge: 2, sym: 'SO₄',  poly: true,  color: '#facc15' },
+  { id: 'CO32-', label: 'CO₃²⁻',  charge: 2, sym: 'CO₃',  poly: true,  color: '#0ea5e9' },
+  { id: 'HCO3-', label: 'HCO₃⁻',  charge: 1, sym: 'HCO₃', poly: true,  color: '#38bdf8' }
+];
+
+const METALS = [
+  { id: 'Mg', label: 'Mg(s)', name: 'Magnesium', color: '#cbd5e1', ion: 'Mg2+', charge: 2 },
+  { id: 'Al', label: 'Al(s)', name: 'Aluminium', color: '#e2e8f0', ion: 'Al3+', charge: 3 },
+  { id: 'Zn', label: 'Zn(s)', name: 'Zinc',      color: '#94a3b8', ion: 'Zn2+', charge: 2 },
+  { id: 'Fe', label: 'Fe(s)', name: 'Iron',      color: '#64748b', ion: 'Fe2+', charge: 2 },
+  { id: 'Pb', label: 'Pb(s)', name: 'Lead',      color: '#475569', ion: 'Pb2+', charge: 2 },
+  { id: 'Cu', label: 'Cu(s)', name: 'Copper',    color: '#c2410c', ion: 'Cu2+', charge: 2 },
+  { id: 'Ag', label: 'Ag(s)', name: 'Silver',    color: '#f8fafc', ion: 'Ag+',  charge: 1 }
+];
+
+const QUICK_REAGENTS = [
+  { key: 'HCl',   cat: 'H+',   an: 'Cl-',   title: 'HCl(aq)' },
+  { key: 'H2SO4', cat: 'H+',   an: 'SO42-', title: 'H₂SO₄(aq)' },
+  { key: 'HNO3',  cat: 'H+',   an: 'NO3-',  title: 'very dilute HNO₃(aq)' },
+  { key: 'NaOH',  cat: 'Na+',  an: 'OH-',   title: 'NaOH(aq)' },
+  { key: 'KOH',   cat: 'K+',   an: 'OH-',   title: 'KOH(aq)' },
+  { key: 'NH3',   cat: 'NH4+', an: 'OH-',   title: 'NH₃(aq)' },
+  { key: 'Lime',  cat: 'Ca2+', an: 'OH-',   title: 'Ca(OH)₂(aq)', forceAq: true }
+];
+
+const SUB_DIGITS = { '0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉' };
+function toSub(n) { return String(n).split('').map(d => SUB_DIGITS[d] || d).join(''); }
+function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+function coef(n) { return n <= 1 ? '' : String(n); }
+
+const SPECIES_VISUALS = {
+  'H+':    { label: 'H⁺',    color: '#ef4444', r: 0.14 },
+  'NH4+':  { label: 'NH₄⁺',  color: '#06b6d4', r: 0.19 },
+  'K+':    { label: 'K⁺',    color: '#a855f7', r: 0.18 },
+  'Na+':   { label: 'Na⁺',   color: '#f59e0b', r: 0.17 },
+  'Ba2+':  { label: 'Ba²⁺',  color: '#14b8a6', r: 0.20 },
+  'Ca2+':  { label: 'Ca²⁺',  color: '#fb7185', r: 0.19 },
+  'Mg2+':  { label: 'Mg²⁺',  color: '#10b981', r: 0.17 },
+  'Al3+':  { label: 'Al³⁺',  color: '#cbd5e1', r: 0.16 },
+  'Zn2+':  { label: 'Zn²⁺',  color: '#94a3b8', r: 0.18 },
+  'Fe2+':  { label: 'Fe²⁺',  color: '#84cc16', r: 0.18 },
+  'Pb2+':  { label: 'Pb²⁺',  color: '#64748b', r: 0.20 },
+  'Cu2+':  { label: 'Cu²⁺',  color: '#3b82f6', r: 0.19 },
+  'Ag+':   { label: 'Ag⁺',   color: '#e2e8f0', r: 0.19 },
+  'O2-':   { label: 'O²⁻',   color: '#f97316', r: 0.18 },
+  'OH-':   { label: 'OH⁻',   color: '#ec4899', r: 0.17 },
+  'Cl-':   { label: 'Cl⁻',   color: '#22c55e', r: 0.18 },
+  'Br-':   { label: 'Br⁻',   color: '#d97706', r: 0.19 },
+  'I-':    { label: 'I⁻',    color: '#eab308', r: 0.20 },
+  'NO3-':  { label: 'NO₃⁻',  color: '#6366f1', r: 0.19 },
+  'SO42-': { label: 'SO₄²⁻', color: '#facc15', r: 0.20 },
+  'CO32-': { label: 'CO₃²⁻', color: '#0ea5e9', r: 0.19 },
+  'HCO3-': { label: 'HCO₃⁻', color: '#38bdf8', r: 0.19 },
+  'NH3':   { label: 'NH₃',   color: '#2dd4bf', r: 0.17 },
+  '[Al(OH)4]-':  { label: '[Al(OH)₄]⁻',  color: '#e0f2fe', r: 0.22 },
+  '[Zn(OH)4]2-': { label: '[Zn(OH)₄]²⁻', color: '#e0f2fe', r: 0.22 },
+  '[Pb(OH)4]2-': { label: '[Pb(OH)₄]²⁻', color: '#e0f2fe', r: 0.22 },
+  '[Cu(NH3)4]2+':{ label: '[Cu(NH₃)₄]²⁺',color: '#1d4ed8', r: 0.23 },
+  '[Zn(NH3)4]2+':{ label: '[Zn(NH₃)₄]²⁺',color: '#ccfbf1', r: 0.22 },
+  '[Ag(NH3)2]+': { label: '[Ag(NH₃)₂]⁺', color: '#f1f5f9', r: 0.21 }
+};
+
+function getSolidColor(formula, catId, anId) {
+  if (catId && !anId) {
+    const m = METALS.find(x => x.id === catId);
+    return m ? m.color : '#94a3b8';
+  }
+  if (formula === 'CuO' || formula === 'FeO') return '#1e293b';
+  if (formula === 'PbO') return '#eab308';
+  if (formula === 'Ag₂O') return '#5c4033';
+  if (formula === 'Cu(OH)₂') return '#38bdf8';
+  if (formula === 'CuCO₃') return '#2dd4bf';
+  if (formula === 'Fe(OH)₂' || formula === 'FeCO₃') return '#4d7c0f';
+  if (formula === 'AgI' || formula === 'PbI₂') return '#facc15';
+  if (formula === 'AgBr') return '#fef08a';
+  return '#f8fafc';
+}
+
+function isCompoundSoluble(catId, anId) {
+  if (catId === 'K+' || catId === 'Na+' || catId === 'NH4+' || catId === 'H+') return true;
+  if (anId === 'NO3-') return true;
+  if (anId === 'HCO3-') return true;
+  if (anId === 'Cl-' || anId === 'Br-' || anId === 'I-') return !(catId === 'Ag+' || catId === 'Pb2+');
+  if (anId === 'SO42-') return !(catId === 'Ba2+' || catId === 'Pb2+' || catId === 'Ca2+');
+  if (anId === 'CO32-') return false;
+  if (anId === 'OH-') return (catId === 'Ba2+' || catId === 'Ca2+');
+  if (anId === 'O2-') return false;
+  return false;
+}
+
+function makeFormulaString(catId, anId) {
+  if (catId === 'NH4+' && anId === 'OH-') return 'NH₃';
+  if (catId === 'H+' && (anId === 'OH-' || anId === 'O2-')) return 'H₂O';
+  const cat = CATIONS.find(c => c.id === catId);
+  const an  = ANIONS.find(a => a.id === anId);
+  if (!cat || !an) return '';
+  const g = gcd(cat.charge, an.charge);
+  const cCount = an.charge / g;
+  const aCount = cat.charge / g;
+  const cStr = (cCount > 1 && cat.poly) ? `(${cat.sym})${toSub(cCount)}` : `${cat.sym}${cCount > 1 ? toSub(cCount) : ''}`;
+  const aStr = (aCount > 1 && an.poly)  ? `(${an.sym})${toSub(aCount)}`  : `${an.sym}${aCount > 1 ? toSub(aCount) : ''}`;
+  return cStr + aStr;
+}
+
+function buildIonicReagent(catId, anId, forceAq = false) {
+  const cat = CATIONS.find(c => c.id === catId);
+  const an  = ANIONS.find(a => a.id === anId);
+
+  if (catId === 'H+' && (anId === 'OH-' || anId === 'O2-')) {
+    return { valid: true, kind: 'water', formula: 'H₂O', display: 'H₂O(l)', state: 'l', catId, anId, catCount: 2, anCount: 1, color: '#bae6fd', desc: 'Distilled Water' };
+  }
+  if (catId === 'H+' && (anId === 'CO32-' || anId === 'HCO3-')) {
+    return { valid: false, formula: 'H₂CO₃', display: 'Unstable Acid', reason: 'H₂CO₃ decomposes into CO₂ and H₂O. Select HCl, H₂SO₄, or very dilute HNO₃.' };
+  }
+  if (catId === 'NH4+' && anId === 'OH-') {
+    return { valid: true, kind: 'nh3', formula: 'NH₃', display: 'NH₃(aq)', state: 'aq', catId, anId, catCount: 1, anCount: 1, color: '#bae6fd', desc: '0.1 mol → 1 NH₃' };
+  }
+  if (catId === 'NH4+' && anId === 'O2-') {
+    return { valid: false, formula: '(NH₄)₂O', display: 'Not Available', reason: '(NH₄)₂O does not exist. Select NH₄⁺ + OH⁻ for NH₃(aq).' };
+  }
+  if (anId === 'HCO3-' && ['Al3+','Zn2+','Fe2+','Pb2+','Cu2+','Ag+'].includes(catId)) {
+    return { valid: false, formula: 'Unstable', display: 'Not Available in Lab', reason: 'Transition / post-transition metal hydrogencarbonates are unstable.' };
+  }
+  if (anId === 'CO32-' && catId === 'Al3+') {
+    return { valid: false, formula: 'Al₂(CO₃)₃', display: 'Hydrolyses in Water', reason: 'Al₂(CO₃)₃ hydrolyses in water. Use Al₂O₃(s) or Al(OH)₃(s).' };
+  }
+  if (catId === 'Ag+' && anId === 'OH-') {
+    return { valid: true, kind: 'ionic', formula: 'Ag₂O', display: 'Ag₂O(s)', state: 's', catId: 'Ag+', anId: 'O2-', catCount: 2, anCount: 1, color: '#5c4033', desc: '0.1 mol → 1 Ag₂O(s)' };
+  }
+
+  const g = gcd(cat.charge, an.charge);
+  const cCount = an.charge / g;
+  const aCount = cat.charge / g;
+  const formula = makeFormulaString(catId, anId);
+
+  if (catId === 'H+' && anId === 'NO3-') {
+    return { valid: true, kind: 'ionic', formula: 'HNO₃', display: 'very dilute HNO₃(aq)', state: 'aq', catId, anId, catCount: 1, anCount: 1, color: '#bae6fd', desc: '0.1 mol → 1 H⁺ + 1 NO₃⁻' };
+  }
+
+  const soluble = forceAq ? true : isCompoundSoluble(catId, anId);
+  const state = soluble ? 'aq' : 's';
+  let color = '#bae6fd';
+  if (state === 'aq') {
+    if (catId === 'Cu2+') color = '#38bdf8';
+    else if (catId === 'Fe2+') color = '#86efac';
+  } else {
+    color = getSolidColor(formula, catId, anId);
+  }
+
+  const ratioDesc = state === 'aq'
+    ? `0.1 mol → ${cCount} ${cat.label} + ${aCount} ${an.label}`
+    : `0.1 mol → 1 ${formula}(s)`;
+
+  return {
+    valid: true, kind: 'ionic', formula,
+    display: `${formula}(${state})`, state, catId, anId,
+    catCount: cCount, anCount: aCount, color,
+    desc: ratioDesc
+  };
+}
+
+/* =========================================================================
+   2. EXACT INTEGER-UNIT STOICHIOMETRIC ENGINE (1 UNIT = 0.1 MOL = 1 PARTICLE)
+   ========================================================================= */
+const mainBeaker = {
+  volumeMl: 0,
+  aq: {},
+  solids: [],
+  gases: {},
+  counterAnion: 'SO42-',
+  counterCation: 'Na+',
+  chemEq: '—',
+  ionicEq: '—'
+};
+
+function addAqInt(id, n) {
+  if (n <= 0) return;
+  mainBeaker.aq[id] = (mainBeaker.aq[id] || 0) + Math.round(n);
+}
+function getAqInt(id) { return mainBeaker.aq[id] || 0; }
+function consumeAqInt(id, n) {
+  if (n <= 0) return;
+  mainBeaker.aq[id] = Math.max(0, (mainBeaker.aq[id] || 0) - Math.round(n));
+  if (mainBeaker.aq[id] <= 0) delete mainBeaker.aq[id];
+}
+function addSolidInt(entry) {
+  const u = Math.round(entry.units);
+  if (u <= 0) return;
+  const ex = mainBeaker.solids.find(s => s.formula === entry.formula && s.coatedBy === (entry.coatedBy || null));
+  if (ex) ex.units += u;
+  else mainBeaker.solids.push({ ...entry, units: u, coatedBy: entry.coatedBy || null });
+}
+function cleanSolidsInt() {
+  mainBeaker.solids = mainBeaker.solids.filter(s => s.units > 0);
+}
+
+function pickSpectatorAnion() {
+  for (const a of ['Cl-','NO3-','SO42-','Br-','I-']) {
+    if (getAqInt(a) > 0) return a;
+  }
+  return mainBeaker.counterAnion || 'Cl-';
+}
+function pickSpectatorCation() {
+  for (const c of ['Na+','K+','NH4+']) {
+    if (getAqInt(c) > 0) return c;
+  }
+  return mainBeaker.counterCation || 'Na+';
+}
+
+function buildAcidSaltChemEq(solidFormula, catId, anId, isMetal, isCarbonate) {
+  const acidAn = pickSpectatorAnion();
+  const acidObj = ANIONS.find(x => x.id === acidAn) || ANIONS;
+  const acidFormula = acidAn === 'SO42-' ? 'H₂SO₄(aq)' : (acidAn === 'NO3-' ? 'HNO₃(aq)' : `H${acidObj.sym}(aq)`);
+  const acidH = acidObj.charge;
+
+  if (isMetal) {
+    const mInfo = METALS.find(m => m.id === solidFormula);
+    const saltF = makeFormulaString(mInfo.ion, acidAn) + '(aq)';
+    if (mInfo.charge === 3 && acidH === 1) return `2Al(s) + 6${acidFormula} → 2${saltF} + 3H₂(g)`;
+    if (mInfo.charge === 3 && acidH === 2) return `2Al(s) + 3H₂SO₄(aq) → Al₂(SO₄)₃(aq) + 3H₂(g)`;
+    if (mInfo.charge === 2 && acidH === 1) return `${solidFormula}(s) + 2${acidFormula} → ${saltF} + H₂(g)`;
+    if (mInfo.charge === 2 && acidH === 2) return `${solidFormula}(s) + H₂SO₄(aq) → ${saltF} + H₂(g)`;
+  }
+
+  const catObj = CATIONS.find(c => c.id === catId);
+  const saltR = buildIonicReagent(catId, acidAn);
+  const saltStr = `${saltR.formula}(${saltR.state})`;
+  const sReag = buildIonicReagent(catId, anId);
+  const Q = sReag.catCount * catObj.charge;
+  const mult = acidH / gcd(Q, acidH);
+  const nSolid = mult;
+  const nAcid  = (Q * mult) / acidH;
+  const nSalt  = (nSolid * sReag.catCount) / saltR.catCount;
+
+  if (isCarbonate) {
+    const nCO2 = nSolid * sReag.anCount;
+    return `${coef(nSolid)}${solidFormula}(s) + ${coef(nAcid)}${acidFormula} → ${coef(nSalt)}${saltStr} + ${coef(nCO2)}CO₂(g) + ${coef(nCO2)}H₂O(l)`;
+  }
+  const nH2O = nSolid * sReag.anCount;
+  return `${coef(nSolid)}${solidFormula}(s) + ${coef(nAcid)}${acidFormula} → ${coef(nSalt)}${saltStr} + ${coef(nH2O)}H₂O(l)`;
+}
+
+function buildPptChemEq(catId, anId, pptFormula) {
+  const specAn  = pickSpectatorAnion();
+  const specCat = pickSpectatorCation();
+  const r1 = buildIonicReagent(catId, specAn, true);
+  const r2 = buildIonicReagent(specCat, anId, true);
+  const byProd = buildIonicReagent(specCat, specAn, true);
+  const ppt = buildIonicReagent(catId, anId);
+
+  const lcmCat = (ppt.catCount * r1.catCount) / gcd(ppt.catCount, r1.catCount);
+  const lcmAn  = (ppt.anCount  * r2.anCount)  / gcd(ppt.anCount,  r2.anCount);
+  const a = lcmCat / ppt.catCount, b = lcmAn / ppt.anCount;
+  const nPpt = (a * b) / gcd(a, b);
+  const totCat = nPpt * ppt.catCount;
+  const totAn  = nPpt * ppt.anCount;
+
+  let scale = 1;
+  if (totCat % r1.catCount !== 0) scale *= r1.catCount / gcd(totCat, r1.catCount);
+  if ((totAn * scale) % r2.anCount !== 0) scale *= r2.anCount / gcd(totAn * scale, r2.anCount);
+
+  const fPpt = nPpt * scale;
+  const nR1  = (totCat * scale) / r1.catCount;
+  const nR2  = (totAn  * scale) / r2.anCount;
+  const nBy  = (nR2 * r2.catCount) / byProd.catCount;
+
+  return `${coef(nR1)}${r1.formula}(aq) + ${coef(nR2)}${r2.formula}(aq) → ${coef(fPpt)}${pptFormula}(s) + ${coef(nBy)}${byProd.formula}(aq)`;
+}
+
+const REACTIVITY = ['Mg', 'Al', 'Zn', 'Fe', 'Pb', 'Cu', 'Ag'];
+
+// Returns an array of sequential stages so multi-step reactions (e.g. Precipitate -> Redissolve) animate in exact physical order!
+function solveExactChemistryStages() {
+  const stages = [];
+  let latestChemEq = null;
+  let latestIonicEq = null;
+
+  for (let loop = 0; loop < 20; loop++) {
+    let changed = false;
+    const stageChoreo = [];
+
+    // 1. Soluble Group I/II Oxides + Water -> OH-(aq)
+    for (const s of mainBeaker.solids) {
+      if (!s.isMetal && s.anId === 'O2-' && ['K+','Na+','Ba2+','Ca2+'].includes(s.catId) && s.units > 0) {
+        const u = s.units;
+        s.units = 0;
+        addAqInt(s.catId, u * s.catCount);
+        addAqInt('OH-', u * 2 * s.anCount);
+        for (let k = 0; k < u; k++) {
+          const prods = [];
+          for (let c = 0; c < s.catCount; c++) prods.push(s.catId);
+          for (let o = 0; o < 2 * s.anCount; o++) prods.push('OH-');
+          stageChoreo.push({ type: 'solidDissolve', solidFormula: s.formula, attackIons: [], releaseIons: prods, gas: null, gasCount: 0 });
+        }
+        const alkF = makeFormulaString(s.catId, 'OH-');
+        latestChemEq  = `${s.formula}(s) + H₂O(l) → ${s.catCount === 2 ? '2' : ''}${alkF}(aq)`;
+        latestIonicEq = `${s.formula}(s) + H₂O(l) → ${coef(s.catCount)}${SPECIES_VISUALS[s.catId].label}(aq) + 2OH⁻(aq)`;
+        changed = true;
+      }
+    }
+    cleanSolidsInt();
+
+    // 2. Neutralisation: H+(aq) + OH-(aq) -> H2O(l)
+    if (getAqInt('H+') >= 1 && getAqInt('OH-') >= 1) {
+      const r = Math.min(getAqInt('H+'), getAqInt('OH-'));
+      consumeAqInt('H+', r);
+      consumeAqInt('OH-', r);
+      for (let k = 0; k < r; k++) {
+        stageChoreo.push({ type: 'ionCollide', reactants: ['H+', 'OH-'], releaseIons: [], solidOut: null, gas: null, gasCount: 0, flashColor: '#bae6fd' });
+      }
+      const spCat = pickSpectatorCation();
+      const spAn  = pickSpectatorAnion();
+      const acidR = buildIonicReagent('H+', spAn, true);
+      const alkR  = buildIonicReagent(spCat, 'OH-', true);
+      const saltR = buildIonicReagent(spCat, spAn, true);
+      const g = gcd(acidR.catCount, alkR.anCount);
+      const nAcid = alkR.anCount / g, nAlk = acidR.catCount / g;
+      const nH2O  = nAcid * acidR.catCount;
+      const nSalt = (nAlk * alkR.catCount) / saltR.catCount;
+      latestChemEq  = `${coef(nAcid)}${acidR.formula}(aq) + ${coef(nAlk)}${alkR.formula}(aq) → ${coef(nSalt)}${saltR.formula}(aq) + ${coef(nH2O)}H₂O(l)`;
+      latestIonicEq = `H⁺(aq) + OH⁻(aq) → H₂O(l)`;
+      changed = true;
+    }
+
+    // NH3(aq) + H+(aq) -> NH4+(aq)
+    if (getAqInt('H+') >= 1 && getAqInt('NH3') >= 1) {
+      const r = Math.min(getAqInt('H+'), getAqInt('NH3'));
+      consumeAqInt('H+', r);
+      consumeAqInt('NH3', r);
+      addAqInt('NH4+', r);
+      for (let k = 0; k < r; k++) {
+        stageChoreo.push({ type: 'ionCollide', reactants: ['H+', 'NH3'], releaseIons: ['NH4+'], solidOut: null, gas: null, gasCount: 0, flashColor: '#bae6fd' });
+      }
+      const spAn = pickSpectatorAnion();
+      const acidR = buildIonicReagent('H+', spAn, true);
+      const saltR = buildIonicReagent('NH4+', spAn, true);
+      latestChemEq  = `${coef(acidR.catCount)}NH₃(aq) + ${acidR.formula}(aq) → ${saltR.formula}(aq)`;
+      latestIonicEq = `NH₃(aq) + H⁺(aq) → NH₄⁺(aq)`;
+      changed = true;
+    }
+
+    // Breakdown of Hydroxocomplexes with H+
+    const complexDefs = [
+      { id: '[Al(OH)4]-',  cat: 'Al3+', hNeed: 1, pptFormula: 'Al(OH)₃', cCnt: 1, aCnt: 3 },
+      { id: '[Zn(OH)4]2-', cat: 'Zn2+', hNeed: 2, pptFormula: 'Zn(OH)₂', cCnt: 1, aCnt: 2 },
+      { id: '[Pb(OH)4]2-', cat: 'Pb2+', hNeed: 2, pptFormula: 'Pb(OH)₂', cCnt: 1, aCnt: 2 }
+    ];
+    for (const cd of complexDefs) {
+      const r = Math.min(getAqInt(cd.id), Math.floor(getAqInt('H+') / cd.hNeed));
+      if (r >= 1) {
+        consumeAqInt(cd.id, r);
+        consumeAqInt('H+', r * cd.hNeed);
+        const col = getSolidColor(cd.pptFormula, cd.cat, 'OH-');
+        addSolidInt({ formula: cd.pptFormula, catId: cd.cat, anId: 'OH-', catCount: cd.cCnt, anCount: cd.aCnt, isMetal: false, units: r, color: col });
+        for (let k = 0; k < r; k++) {
+          const reacts = [cd.id];
+          for (let h = 0; h < cd.hNeed; h++) reacts.push('H+');
+          stageChoreo.push({ type: 'ionCollide', reactants: reacts, releaseIons: [], solidOut: { formula: cd.pptFormula, color: col, isMetal: false }, gas: null, gasCount: 0, flashColor: col });
+        }
+        latestChemEq  = `${SPECIES_VISUALS[cd.id].label}(aq) + ${coef(cd.hNeed)}H⁺(aq) → ${cd.pptFormula}(s) + ${coef(cd.hNeed)}H₂O(l)`;
+        latestIonicEq = latestChemEq;
+        changed = true;
+      }
+    }
+
+    // Breakdown of Ammine complexes with H+
+    const ammineDefs = [
+      { id: '[Cu(NH3)4]2+', cat: 'Cu2+', nh3Cnt: 4 },
+      { id: '[Zn(NH3)4]2+', cat: 'Zn2+', nh3Cnt: 4 },
+      { id: '[Ag(NH3)2]+',  cat: 'Ag+',  nh3Cnt: 2 }
+    ];
+    for (const ad of ammineDefs) {
+      const r = Math.min(getAqInt(ad.id), Math.floor(getAqInt('H+') / ad.nh3Cnt));
+      if (r >= 1) {
+        consumeAqInt(ad.id, r);
+        consumeAqInt('H+', r * ad.nh3Cnt);
+        addAqInt(ad.cat, r);
+        addAqInt('NH4+', r * ad.nh3Cnt);
+        for (let k = 0; k < r; k++) {
+          const reacts = [ad.id];
+          for (let h = 0; h < ad.nh3Cnt; h++) reacts.push('H+');
+          const outs = [ad.cat];
+          for (let n = 0; n < ad.nh3Cnt; n++) outs.push('NH4+');
+          stageChoreo.push({ type: 'ionCollide', reactants: reacts, releaseIons: outs, solidOut: null, gas: null, gasCount: 0, flashColor: '#93c5fd' });
+        }
+        latestIonicEq = `${SPECIES_VISUALS[ad.id].label}(aq) + ${ad.nh3Cnt}H⁺(aq) → ${SPECIES_VISUALS[ad.cat].label}(aq) + ${ad.nh3Cnt}NH₄⁺(aq)`;
+        latestChemEq  = latestIonicEq;
+        changed = true;
+      }
+    }
+
+    // Aqueous Carbonate + 2 H+ -> CO2(g) + H2O(l)
+    if (getAqInt('CO32-') >= 1 && getAqInt('H+') >= 2) {
+      const r = Math.min(getAqInt('CO32-'), Math.floor(getAqInt('H+') / 2));
+      consumeAqInt('CO32-', r);
+      consumeAqInt('H+', r * 2);
+      mainBeaker.gases['CO₂'] = (mainBeaker.gases['CO₂'] || 0) + r;
+      for (let k = 0; k < r; k++) {
+        stageChoreo.push({ type: 'ionCollide', reactants: ['CO32-', 'H+', 'H+'], releaseIons: [], solidOut: null, gas: 'CO₂', gasCount: 1, flashColor: '#e0f2fe' });
+      }
+      const spCat = pickSpectatorCation();
+      const spAn  = pickSpectatorAnion();
+      const carbR = buildIonicReagent(spCat, 'CO32-', true);
+      const acidR = buildIonicReagent('H+', spAn, true);
+      const saltR = buildIonicReagent(spCat, spAn, true);
+      const nAcid = acidR.catCount === 2 ? 1 : 2;
+      const nSalt = 2 / saltR.catCount;
+      latestChemEq  = `${carbR.formula}(aq) + ${coef(nAcid)}${acidR.formula}(aq) → ${coef(nSalt)}${saltR.formula}(aq) + CO₂(g) + H₂O(l)`;
+      latestIonicEq = `CO₃²⁻(aq) + 2H⁺(aq) → CO₂(g) + H₂O(l)`;
+      changed = true;
+    }
+
+    // Aqueous Hydrogencarbonate + H+ -> CO2(g) + H2O(l)
+    if (getAqInt('HCO3-') >= 1 && getAqInt('H+') >= 1) {
+      const r = Math.min(getAqInt('HCO3-'), getAqInt('H+'));
+      consumeAqInt('HCO3-', r);
+      consumeAqInt('H+', r);
+      mainBeaker.gases['CO₂'] = (mainBeaker.gases['CO₂'] || 0) + r;
+      for (let k = 0; k < r; k++) {
+        stageChoreo.push({ type: 'ionCollide', reactants: ['HCO3-', 'H+'], releaseIons: [], solidOut: null, gas: 'CO₂', gasCount: 1, flashColor: '#e0f2fe' });
+      }
+      const spCat = pickSpectatorCation();
+      const spAn  = pickSpectatorAnion();
+      const bicR  = buildIonicReagent(spCat, 'HCO3-', true);
+      const acidR = buildIonicReagent('H+', spAn, true);
+      const saltR = buildIonicReagent(spCat, spAn, true);
+      const nBic  = acidR.catCount;
+      const nSalt = (nBic * bicR.catCount) / saltR.catCount;
+      latestChemEq  = `${coef(nBic)}${bicR.formula}(aq) + ${acidR.formula}(aq) → ${coef(nSalt)}${saltR.formula}(aq) + ${coef(nBic)}CO₂(g) + ${coef(nBic)}H₂O(l)`;
+      latestIonicEq = `HCO₃⁻(aq) + H⁺(aq) → CO₂(g) + H₂O(l)`;
+      changed = true;
+    }
+
+    // HCO3- + OH- -> CO32- + H2O
+    if (getAqInt('HCO3-') >= 1 && getAqInt('OH-') >= 1) {
+      const r = Math.min(getAqInt('HCO3-'), getAqInt('OH-'));
+      consumeAqInt('HCO3-', r);
+      consumeAqInt('OH-', r);
+      addAqInt('CO32-', r);
+      for (let k = 0; k < r; k++) {
+        stageChoreo.push({ type: 'ionCollide', reactants: ['HCO3-', 'OH-'], releaseIons: ['CO32-'], solidOut: null, gas: null, gasCount: 0, flashColor: '#bae6fd' });
+      }
+      latestIonicEq = `HCO₃⁻(aq) + OH⁻(aq) → CO₃²⁻(aq) + H₂O(l)`;
+      latestChemEq  = `NaHCO₃(aq) + NaOH(aq) → Na₂CO₃(aq) + H₂O(l)`;
+      changed = true;
+    }
+
+    // 3. Acid H+ + Solids (Passivation & Exact Dissolution)
+    if (getAqInt('H+') >= 1) {
+      for (const s of mainBeaker.solids) {
+        if (s.units <= 0 || s.coatedBy) continue;
+
+        if (!s.isMetal && s.anId === 'CO32-') {
+          let coatFormula = null, coatAnion = null, anNeed = 1;
+          if ((s.catId === 'Ca2+' || s.catId === 'Ba2+' || s.catId === 'Pb2+') && getAqInt('SO42-') >= 1 && getAqInt('H+') >= 2) {
+            coatFormula = s.catId === 'Ca2+' ? 'CaSO₄' : (s.catId === 'Ba2+' ? 'BaSO₄' : 'PbSO₄');
+            coatAnion = 'SO42-'; anNeed = 1;
+          } else if (s.catId === 'Pb2+' && getAqInt('H+') >= 2 && (getAqInt('Cl-') >= 2 || getAqInt('Br-') >= 2 || getAqInt('I-') >= 2)) {
+            coatAnion = getAqInt('Cl-') >= 2 ? 'Cl-' : (getAqInt('Br-') >= 2 ? 'Br-' : 'I-');
+            coatFormula = coatAnion === 'Cl-' ? 'PbCl₂' : (coatAnion === 'Br-' ? 'PbBr₂' : 'PbI₂');
+            anNeed = 2;
+          }
+          if (coatFormula) {
+            consumeAqInt('H+', 2);
+            consumeAqInt(coatAnion, anNeed);
+            mainBeaker.gases['CO₂'] = (mainBeaker.gases['CO₂'] || 0) + 1;
+            s.coatedBy = coatFormula;
+            const atks = ['H+', 'H+'];
+            for (let a = 0; a < anNeed; a++) atks.push(coatAnion);
+            stageChoreo.push({ type: 'passivate', solidFormula: s.formula, coatFormula, attackIons: atks, gas: 'CO₂' });
+            const acidStr = coatAnion === 'SO42-' ? 'H₂SO₄(aq)' : (coatAnion === 'Cl-' ? '2HCl(aq)' : (coatAnion === 'Br-' ? '2HBr(aq)' : '2HI(aq)'));
+            latestChemEq  = `${s.formula}(s) + ${acidStr} → ${coatFormula}(s) [coat] + CO₂(g) + H₂O(l) (Stops!)`;
+            latestIonicEq = `${s.formula}(s) + 2H⁺(aq) + ${coef(anNeed)}${SPECIES_VISUALS[coatAnion].label}(aq) → ${coatFormula}(s) + CO₂(g) + H₂O(l)`;
+            changed = true;
+            continue;
+          }
+        }
+
+        if (s.isMetal) {
+          const mInfo = METALS.find(m => m.id === s.catId);
+          if (s.catId === 'Cu' || s.catId === 'Ag') {
+            if (!latestChemEq) {
+              latestChemEq  = `${s.catId}(s) + Acid → No reaction`;
+              latestIonicEq = `No reaction`;
+            }
+            continue;
+          }
+          if (s.catId === 'Pb') {
+            if (getAqInt('SO42-') >= 1 || getAqInt('Cl-') >= 2) {
+              s.coatedBy = getAqInt('SO42-') >= 1 ? 'PbSO₄' : 'PbCl₂';
+              stageChoreo.push({ type: 'passivate', solidFormula: 'Pb', coatFormula: s.coatedBy, attackIons: [], gas: null });
+              latestChemEq  = `Pb(s) + Acid → Coated by insoluble ${s.coatedBy}(s) (Stops!)`;
+              latestIonicEq = `No further reaction`;
+              changed = true;
+            }
+            continue;
+          }
+
+          if (s.catId === 'Al') {
+            const batches = Math.min(Math.floor(s.units / 2), Math.floor(getAqInt('H+') / 6));
+            if (batches >= 1) {
+              s.units -= batches * 2;
+              consumeAqInt('H+', batches * 6);
+              addAqInt('Al3+', batches * 2);
+              mainBeaker.gases['H₂'] = (mainBeaker.gases['H₂'] || 0) + batches * 3;
+              for (let b = 0; b < batches; b++) {
+                stageChoreo.push({ type: 'solidDissolve', solidFormula: 'Al', attackIons: ['H+','H+','H+'], releaseIons: ['Al3+'], gas: 'H₂', gasCount: 1 });
+                stageChoreo.push({ type: 'solidDissolve', solidFormula: 'Al', attackIons: ['H+','H+','H+'], releaseIons: ['Al3+'], gas: 'H₂', gasCount: 2 });
+              }
+              latestChemEq  = buildAcidSaltChemEq('Al', 'Al3+', null, true, false);
+              latestIonicEq = `2Al(s) + 6H⁺(aq) → 2Al³⁺(aq) + 3H₂(g)`;
+              changed = true;
+            }
+          } else {
+            const r = Math.min(s.units, Math.floor(getAqInt('H+') / 2));
+            if (r >= 1) {
+              s.units -= r;
+              consumeAqInt('H+', r * 2);
+              addAqInt(mInfo.ion, r);
+              mainBeaker.gases['H₂'] = (mainBeaker.gases['H₂'] || 0) + r;
+              for (let k = 0; k < r; k++) {
+                stageChoreo.push({ type: 'solidDissolve', solidFormula: s.formula, attackIons: ['H+', 'H+'], releaseIons: [mInfo.ion], gas: 'H₂', gasCount: 1 });
+              }
+              latestChemEq  = buildAcidSaltChemEq(s.catId, mInfo.ion, null, true, false);
+              latestIonicEq = `${s.catId}(s) + 2H⁺(aq) → ${SPECIES_VISUALS[mInfo.ion].label}(aq) + H₂(g)`;
+              changed = true;
+            }
+          }
+        } else if (s.anId === 'O2-' || s.anId === 'OH-' || s.anId === 'CO32-') {
+          const hPerUnit = (s.anId === 'O2-' ? 2 * s.anCount : (s.anId === 'OH-' ? s.anCount : 2 * s.anCount));
+          const r = Math.min(s.units, Math.floor(getAqInt('H+') / hPerUnit));
+          if (r >= 1) {
+            s.units -= r;
+            consumeAqInt('H+', r * hPerUnit);
+            addAqInt(s.catId, r * s.catCount);
+            const isCarb = s.anId === 'CO32-';
+            if (isCarb) mainBeaker.gases['CO₂'] = (mainBeaker.gases['CO₂'] || 0) + r * s.anCount;
+
+            for (let k = 0; k < r; k++) {
+              const atks = [];
+              for (let h = 0; h < hPerUnit; h++) atks.push('H+');
+              const outs = [];
+              for (let c = 0; c < s.catCount; c++) outs.push(s.catId);
+              stageChoreo.push({
+                type: 'solidDissolve',
+                solidFormula: s.formula,
+                attackIons: atks,
+                releaseIons: outs,
+                gas: isCarb ? 'CO₂' : null,
+                gasCount: isCarb ? s.anCount : 0
+              });
+            }
+
+            latestChemEq = buildAcidSaltChemEq(s.formula, s.catId, s.anId, false, isCarb);
+            if (isCarb) {
+              latestIonicEq = `${s.formula}(s) + ${coef(hPerUnit)}H⁺(aq) → ${coef(s.catCount)}${SPECIES_VISUALS[s.catId].label}(aq) + ${coef(s.anCount)}CO₂(g) + ${coef(s.anCount)}H₂O(l)`;
+            } else {
+              latestIonicEq = `${s.formula}(s) + ${coef(hPerUnit)}H⁺(aq) → ${coef(s.catCount)}${SPECIES_VISUALS[s.catId].label}(aq) + ${coef(s.anCount)}H₂O(l)`;
+            }
+            changed = true;
+          }
+        }
+      }
+      cleanSolidsInt();
+    }
+
+    // 4. Metal Displacement
+    for (const s of mainBeaker.solids) {
+      if (!s.isMetal || s.units <= 0 || s.coatedBy) continue;
+      const m1Idx = REACTIVITY.indexOf(s.catId);
+      const m1 = METALS.find(m => m.id === s.catId);
+      for (let j = m1Idx + 1; j < REACTIVITY.length; j++) {
+        const m2 = METALS.find(m => m.id === REACTIVITY[j]);
+        if (m2.id === 'Mg' || m2.id === 'Al') continue;
+        const g = gcd(m1.charge, m2.charge);
+        const needM1 = m2.charge / g;
+        const needM2 = m1.charge / g;
+        const batches = Math.min(Math.floor(s.units / needM1), Math.floor(getAqInt(m2.ion) / needM2));
+        if (batches >= 1) {
+          s.units -= batches * needM1;
+          consumeAqInt(m2.ion, batches * needM2);
+          addAqInt(m1.ion, batches * needM1);
+          addSolidInt({ formula: m2.id, catId: m2.id, anId: null, catCount: 1, anCount: 0, isMetal: true, units: batches * needM2, color: m2.color });
+
+          for (let b = 0; b < batches; b++) {
+            const atks = [];
+            for (let i = 0; i < needM2; i++) atks.push(m2.ion);
+            const outs = [];
+            for (let i = 0; i < needM1; i++) outs.push(m1.ion);
+            stageChoreo.push({
+              type: 'displace',
+              solidFormula: m1.id, solidConsume: needM1,
+              attackIons: atks, releaseIons: outs,
+              depositMetal: m2, depositCount: needM2
+            });
+          }
+          const spAn = pickSpectatorAnion();
+          const saltIn  = buildIonicReagent(m2.ion, spAn, true);
+          const saltOut = buildIonicReagent(m1.ion, spAn, true);
+          latestIonicEq = `${coef(needM1)}${m1.id}(s) + ${coef(needM2)}${SPECIES_VISUALS[m2.ion].label}(aq) → ${coef(needM1)}${SPECIES_VISUALS[m1.ion].label}(aq) + ${coef(needM2)}${m2.id}(s)`;
+          latestChemEq  = `${coef(needM1)}${m1.id}(s) + ${coef(needM2 / saltIn.catCount)}${saltIn.formula}(aq) → ${coef(needM1 / saltOut.catCount)}${saltOut.formula}(aq) + ${coef(needM2)}${m2.id}(s)`;
+          changed = true;
+        }
+      }
+    }
+    cleanSolidsInt();
+
+    // 5. Precipitation with OH-(aq)
+    if (getAqInt('OH-') >= 1) {
+      if (getAqInt('Ag+') >= 2 && getAqInt('OH-') >= 2) {
+        const b = Math.min(Math.floor(getAqInt('Ag+') / 2), Math.floor(getAqInt('OH-') / 2));
+        consumeAqInt('Ag+', b * 2);
+        consumeAqInt('OH-', b * 2);
+        addSolidInt({ formula: 'Ag₂O', catId: 'Ag+', anId: 'O2-', catCount: 2, anCount: 1, isMetal: false, units: b, color: '#5c4033' });
+        for (let k = 0; k < b; k++) {
+          stageChoreo.push({ type: 'ionCollide', reactants: ['Ag+','Ag+','OH-','OH-'], releaseIons: [], solidOut: { formula: 'Ag₂O', color: '#5c4033', isMetal: false }, gas: null, gasCount: 0, flashColor: '#5c4033' });
+        }
+        latestChemEq  = `2AgNO₃(aq) + 2${pickSpectatorCation()==='K+'?'KOH':'NaOH'}(aq) → Ag₂O(s) + 2${pickSpectatorCation()==='K+'?'KNO₃':'NaNO₃'}(aq) + H₂O(l)`;
+        latestIonicEq = `2Ag⁺(aq) + 2OH⁻(aq) → Ag₂O(s) + H₂O(l)`;
+        changed = true;
+      }
+
+      const ohTargets = [
+        { cat: 'Cu2+', ohNeed: 2, formula: 'Cu(OH)₂' },
+        { cat: 'Fe2+', ohNeed: 2, formula: 'Fe(OH)₂' },
+        { cat: 'Al3+', ohNeed: 3, formula: 'Al(OH)₃' },
+        { cat: 'Zn2+', ohNeed: 2, formula: 'Zn(OH)₂' },
+        { cat: 'Pb2+', ohNeed: 2, formula: 'Pb(OH)₂' },
+        { cat: 'Mg2+', ohNeed: 2, formula: 'Mg(OH)₂' }
+      ];
+      for (const t of ohTargets) {
+        const r = Math.min(getAqInt(t.cat), Math.floor(getAqInt('OH-') / t.ohNeed));
+        if (r >= 1) {
+          consumeAqInt(t.cat, r);
+          consumeAqInt('OH-', r * t.ohNeed);
+          const col = getSolidColor(t.formula, t.cat, 'OH-');
+          addSolidInt({ formula: t.formula, catId: t.cat, anId: 'OH-', catCount: 1, anCount: t.ohNeed, isMetal: false, units: r, color: col });
+          for (let k = 0; k < r; k++) {
+            const reacts = [t.cat];
+            for (let o = 0; o < t.ohNeed; o++) reacts.push('OH-');
+            stageChoreo.push({ type: 'ionCollide', reactants: reacts, releaseIons: [], solidOut: { formula: t.formula, color: col, isMetal: false }, gas: null, gasCount: 0, flashColor: col });
+          }
+          latestChemEq  = buildPptChemEq(t.cat, 'OH-', t.formula);
+          latestIonicEq = `${SPECIES_VISUALS[t.cat].label}(aq) + ${t.ohNeed}OH⁻(aq) → ${t.formula}(s)`;
+          changed = true;
+        }
+      }
+
+      if (getAqInt('Ca2+') >= 2 && getAqInt('OH-') >= 4) {
+        const r = Math.min(getAqInt('Ca2+') - 1, Math.floor((getAqInt('OH-') - 2) / 2));
+        if (r >= 1) {
+          consumeAqInt('Ca2+', r);
+          consumeAqInt('OH-', r * 2);
+          addSolidInt({ formula: 'Ca(OH)₂', catId: 'Ca2+', anId: 'OH-', catCount: 1, anCount: 2, isMetal: false, units: r, color: '#f8fafc' });
+          for (let k = 0; k < r; k++) {
+            stageChoreo.push({ type: 'ionCollide', reactants: ['Ca2+','OH-','OH-'], releaseIons: [], solidOut: { formula: 'Ca(OH)₂', color: '#f8fafc', isMetal: false }, gas: null, gasCount: 0, flashColor: '#f8fafc' });
+          }
+          latestChemEq  = buildPptChemEq('Ca2+', 'OH-', 'Ca(OH)₂');
+          latestIonicEq = `Ca²⁺(aq) + 2OH⁻(aq) → Ca(OH)₂(s)`;
+          changed = true;
+        }
+      }
+    }
+
+    // 5b. Precipitation with NH3(aq)
+    if (getAqInt('NH3') >= 1) {
+      if (getAqInt('Ag+') >= 2 && getAqInt('NH3') >= 2) {
+        const b = Math.min(Math.floor(getAqInt('Ag+') / 2), Math.floor(getAqInt('NH3') / 2));
+        consumeAqInt('Ag+', b * 2);
+        consumeAqInt('NH3', b * 2);
+        addAqInt('NH4+', b * 2);
+        addSolidInt({ formula: 'Ag₂O', catId: 'Ag+', anId: 'O2-', catCount: 2, anCount: 1, isMetal: false, units: b, color: '#5c4033' });
+        for (let k = 0; k < b; k++) {
+          stageChoreo.push({ type: 'ionCollide', reactants: ['Ag+','Ag+','NH3','NH3'], releaseIons: ['NH4+','NH4+'], solidOut: { formula: 'Ag₂O', color: '#5c4033', isMetal: false }, gas: null, gasCount: 0, flashColor: '#5c4033' });
+        }
+        latestChemEq  = `2AgNO₃(aq) + 2NH₃(aq) + H₂O(l) → Ag₂O(s) + 2NH₄NO₃(aq)`;
+        latestIonicEq = `2Ag⁺(aq) + 2NH₃(aq) + H₂O(l) → Ag₂O(s) + 2NH₄⁺(aq)`;
+        changed = true;
+      }
+
+      const nh3Targets = [
+        { cat: 'Cu2+', nh3Need: 2, formula: 'Cu(OH)₂' },
+        { cat: 'Fe2+', nh3Need: 2, formula: 'Fe(OH)₂' },
+        { cat: 'Al3+', nh3Need: 3, formula: 'Al(OH)₃' },
+        { cat: 'Zn2+', nh3Need: 2, formula: 'Zn(OH)₂' },
+        { cat: 'Pb2+', nh3Need: 2, formula: 'Pb(OH)₂' },
+        { cat: 'Mg2+', nh3Need: 2, formula: 'Mg(OH)₂' }
+      ];
+      for (const t of nh3Targets) {
+        const r = Math.min(getAqInt(t.cat), Math.floor(getAqInt('NH3') / t.nh3Need));
+        if (r >= 1) {
+          consumeAqInt(t.cat, r);
+          consumeAqInt('NH3', r * t.nh3Need);
+          addAqInt('NH4+', r * t.nh3Need);
+          const col = getSolidColor(t.formula, t.cat, 'OH-');
+          addSolidInt({ formula: t.formula, catId: t.cat, anId: 'OH-', catCount: 1, anCount: t.nh3Need, isMetal: false, units: r, color: col });
+          for (let k = 0; k < r; k++) {
+            const reacts = [t.cat];
+            const outs = [];
+            for (let n = 0; n < t.nh3Need; n++) { reacts.push('NH3'); outs.push('NH4+'); }
+            stageChoreo.push({ type: 'ionCollide', reactants: reacts, releaseIons: outs, solidOut: { formula: t.formula, color: col, isMetal: false }, gas: null, gasCount: 0, flashColor: col });
+          }
+          const spAn = pickSpectatorAnion();
+          const rSalt = buildIonicReagent(t.cat, spAn, true);
+          const nh4Salt = buildIonicReagent('NH4+', spAn, true);
+          const nNh3 = t.nh3Need * rSalt.catCount;
+          latestChemEq  = `${rSalt.formula}(aq) + ${nNh3}NH₃(aq) + ${nNh3}H₂O(l) → ${coef(rSalt.catCount)}${t.formula}(s) + ${coef(nNh3 / nh4Salt.catCount)}${nh4Salt.formula}(aq)`;
+          latestIonicEq = `${SPECIES_VISUALS[t.cat].label}(aq) + ${t.nh3Need}NH₃(aq) + ${t.nh3Need}H₂O(l) → ${t.formula}(s) + ${t.nh3Need}NH₄⁺(aq)`;
+          changed = true;
+        }
+      }
+      if (getAqInt('Ca2+') >= 1 && getAqInt('NH3') >= 1 && !latestIonicEq) {
+        latestChemEq  = `Ca²⁺(aq) + NH₃(aq) → No reaction`;
+        latestIonicEq = `No reaction`;
+      }
+    }
+
+    // 5c. Insoluble Salt Precipitation
+    const saltPairs = [
+      ['Ag+','Cl-'],['Ag+','Br-'],['Ag+','I-'],
+      ['Pb2+','Cl-'],['Pb2+','Br-'],['Pb2+','I-'],
+      ['Ba2+','SO42-'],['Pb2+','SO42-'],['Ca2+','SO42-'],
+      ['Ba2+','CO32-'],['Ca2+','CO32-'],['Mg2+','CO32-'],['Zn2+','CO32-'],
+      ['Fe2+','CO32-'],['Pb2+','CO32-'],['Cu2+','CO32-'],['Ag+','CO32-']
+    ];
+    for (const [cId, aId] of saltPairs) {
+      const built = buildIonicReagent(cId, aId);
+      if (!built.valid) continue;
+      const r = Math.min(Math.floor(getAqInt(cId) / built.catCount), Math.floor(getAqInt(aId) / built.anCount));
+      if (r >= 1) {
+        consumeAqInt(cId, r * built.catCount);
+        consumeAqInt(aId, r * built.anCount);
+        addSolidInt({ formula: built.formula, catId: cId, anId: aId, catCount: built.catCount, anCount: built.anCount, isMetal: false, units: r, color: built.color });
+        for (let k = 0; k < r; k++) {
+          const reacts = [];
+          for (let c = 0; c < built.catCount; c++) reacts.push(cId);
+          for (let a = 0; a < built.anCount;  a++) reacts.push(aId);
+          stageChoreo.push({ type: 'ionCollide', reactants: reacts, releaseIons: [], solidOut: { formula: built.formula, color: built.color, isMetal: false }, gas: null, gasCount: 0, flashColor: built.color });
+        }
+        latestChemEq  = buildPptChemEq(cId, aId, built.formula);
+        latestIonicEq = `${coef(built.catCount)}${SPECIES_VISUALS[cId].label}(aq) + ${coef(built.anCount)}${SPECIES_VISUALS[aId].label}(aq) → ${built.formula}(s)`;
+        changed = true;
+      }
+    }
+
+    // 6. Excess NaOH / NH3 Redissolving Precipitates
+    if (getAqInt('OH-') >= 1) {
+      for (const s of mainBeaker.solids) {
+        if (s.units <= 0 || s.isMetal || s.coatedBy) continue;
+        let complexId = null, ohPerSolid = 0, outMult = 1, cEq = '', iEq = '';
+        const alk = pickSpectatorCation() === 'K+' ? 'KOH' : 'NaOH';
+        const cSym = pickSpectatorCation() === 'K+' ? 'K' : 'Na';
+        if (s.formula === 'Al(OH)₃') {
+          complexId = '[Al(OH)4]-'; ohPerSolid = 1;
+          cEq = `Al(OH)₃(s) + ${alk}(aq) → ${cSym}[Al(OH)₄](aq)`;
+          iEq = `Al(OH)₃(s) + OH⁻(aq) → [Al(OH)₄]⁻(aq)`;
+        } else if (s.formula === 'Zn(OH)₂') {
+          complexId = '[Zn(OH)4]2-'; ohPerSolid = 2;
+          cEq = `Zn(OH)₂(s) + 2${alk}(aq) → ${cSym}₂[Zn(OH)₄](aq)`;
+          iEq = `Zn(OH)₂(s) + 2OH⁻(aq) → [Zn(OH)₄]²⁻(aq)`;
+        } else if (s.formula === 'Pb(OH)₂') {
+          complexId = '[Pb(OH)4]2-'; ohPerSolid = 2;
+          cEq = `Pb(OH)₂(s) + 2${alk}(aq) → ${cSym}₂[Pb(OH)₄](aq)`;
+          iEq = `Pb(OH)₂(s) + 2OH⁻(aq) → [Pb(OH)₄]²⁻(aq)`;
+        } else if (s.formula === 'Al₂O₃') {
+          complexId = '[Al(OH)4]-'; ohPerSolid = 2; outMult = 2;
+          cEq = `Al₂O₃(s) + 2${alk}(aq) + 3H₂O(l) → 2${cSym}[Al(OH)₄](aq)`;
+          iEq = `Al₂O₃(s) + 2OH⁻(aq) + 3H₂O(l) → 2[Al(OH)₄]⁻(aq)`;
+        } else if (s.formula === 'ZnO') {
+          complexId = '[Zn(OH)4]2-'; ohPerSolid = 2;
+          cEq = `ZnO(s) + 2${alk}(aq) + H₂O(l) → ${cSym}₂[Zn(OH)₄](aq)`;
+          iEq = `ZnO(s) + 2OH⁻(aq) + H₂O(l) → [Zn(OH)₄]²⁻(aq)`;
+        } else if (s.formula === 'PbO') {
+          complexId = '[Pb(OH)4]2-'; ohPerSolid = 2;
+          cEq = `PbO(s) + 2${alk}(aq) + H₂O(l) → ${cSym}₂[Pb(OH)₄](aq)`;
+          iEq = `PbO(s) + 2OH⁻(aq) + H₂O(l) → [Pb(OH)₄]²⁻(aq)`;
+        }
+
+        if (complexId) {
+          const r = Math.min(s.units, Math.floor(getAqInt('OH-') / ohPerSolid));
+          if (r >= 1) {
+            s.units -= r;
+            consumeAqInt('OH-', r * ohPerSolid);
+            addAqInt(complexId, r * outMult);
+            for (let k = 0; k < r; k++) {
+              const atks = [];
+              for (let o = 0; o < ohPerSolid; o++) atks.push('OH-');
+              const outs = [];
+              for (let m = 0; m < outMult; m++) outs.push(complexId);
+              stageChoreo.push({ type: 'solidDissolve', solidFormula: s.formula, attackIons: atks, releaseIons: outs, gas: null, gasCount: 0 });
+            }
+            latestChemEq  = cEq;
+            latestIonicEq = iEq;
+            changed = true;
+          }
+        }
+      }
+      cleanSolidsInt();
+    }
+
+    if (getAqInt('NH3') >= 2) {
+      for (const s of mainBeaker.solids) {
+        if (s.units <= 0 || s.isMetal || s.coatedBy) continue;
+        if (s.formula === 'Cu(OH)₂' && getAqInt('NH3') >= 4) {
+          const r = Math.min(s.units, Math.floor(getAqInt('NH3') / 4));
+          s.units -= r; consumeAqInt('NH3', r * 4);
+          addAqInt('[Cu(NH3)4]2+', r); addAqInt('OH-', r * 2);
+          for (let k = 0; k < r; k++) {
+            stageChoreo.push({ type: 'solidDissolve', solidFormula: 'Cu(OH)₂', attackIons: ['NH3','NH3','NH3','NH3'], releaseIons: ['[Cu(NH3)4]2+','OH-','OH-'], gas: null, gasCount: 0 });
+          }
+          latestChemEq  = `Cu(OH)₂(s) + 4NH₃(aq) → [Cu(NH₃)₄](OH)₂(aq)`;
+          latestIonicEq = `Cu(OH)₂(s) + 4NH₃(aq) → [Cu(NH₃)₄]²⁺(aq) + 2OH⁻(aq)`;
+          changed = true;
+        } else if (s.formula === 'Zn(OH)₂' && getAqInt('NH3') >= 4) {
+          const r = Math.min(s.units, Math.floor(getAqInt('NH3') / 4));
+          s.units -= r; consumeAqInt('NH3', r * 4);
+          addAqInt('[Zn(NH3)4]2+', r); addAqInt('OH-', r * 2);
+          for (let k = 0; k < r; k++) {
+            stageChoreo.push({ type: 'solidDissolve', solidFormula: 'Zn(OH)₂', attackIons: ['NH3','NH3','NH3','NH3'], releaseIons: ['[Zn(NH3)4]2+','OH-','OH-'], gas: null, gasCount: 0 });
+          }
+          latestChemEq  = `Zn(OH)₂(s) + 4NH₃(aq) → [Zn(NH₃)₄](OH)₂(aq)`;
+          latestIonicEq = `Zn(OH)₂(s) + 4NH₃(aq) → [Zn(NH₃)₄]²⁺(aq) + 2OH⁻(aq)`;
+          changed = true;
+        } else if (s.formula === 'Ag₂O' && getAqInt('NH3') >= 4) {
+          const r = Math.min(s.units, Math.floor(getAqInt('NH3') / 4));
+          s.units -= r; consumeAqInt('NH3', r * 4);
+          addAqInt('[Ag(NH3)2]+', r * 2); addAqInt('OH-', r * 2);
+          for (let k = 0; k < r; k++) {
+            stageChoreo.push({ type: 'solidDissolve', solidFormula: 'Ag₂O', attackIons: ['NH3','NH3','NH3','NH3'], releaseIons: ['[Ag(NH3)2]+','[Ag(NH3)2]+','OH-','OH-'], gas: null, gasCount: 0 });
+          }
+          latestChemEq  = `Ag₂O(s) + 4NH₃(aq) + H₂O(l) → 2[Ag(NH₃)₂]OH(aq)`;
+          latestIonicEq = `Ag₂O(s) + 4NH₃(aq) + H₂O(l) → 2[Ag(NH₃)₂]⁺(aq) + 2OH⁻(aq)`;
+          changed = true;
+        } else if (s.formula === 'AgCl' && getAqInt('NH3') >= 2) {
+          const r = Math.min(s.units, Math.floor(getAqInt('NH3') / 2));
+          s.units -= r; consumeAqInt('NH3', r * 2);
+          addAqInt('[Ag(NH3)2]+', r); addAqInt('Cl-', r);
+          for (let k = 0; k < r; k++) {
+            stageChoreo.push({ type: 'solidDissolve', solidFormula: 'AgCl', attackIons: ['NH3','NH3'], releaseIons: ['[Ag(NH3)2]+','Cl-'], gas: null, gasCount: 0 });
+          }
+          latestChemEq  = `AgCl(s) + 2NH₃(aq) → [Ag(NH₃)₂]Cl(aq)`;
+          latestIonicEq = `AgCl(s) + 2NH₃(aq) → [Ag(NH₃)₂]⁺(aq) + Cl⁻(aq)`;
+          changed = true;
+        }
+      }
+      cleanSolidsInt();
+    }
+
+    if (stageChoreo.length > 0) stages.push(stageChoreo);
+    if (!changed) break;
+  }
+
+  if (latestChemEq)  mainBeaker.chemEq  = latestChemEq;
+  if (latestIonicEq) mainBeaker.ionicEq = latestIonicEq;
+  return stages;
+}
+
+/* =========================================================================
+   3. UI PANELS & MOLE-BASED REAGENT BUTTONS (+ 0.1 mol, + 0.2 mol, + Excess)
+   ========================================================================= */
+const panelState = {
+  left:  { tab: 'builder', cat: 'Cu2+', an: 'SO42-', metal: 'Zn', quick: 'H2SO4' },
+  right: { tab: 'quick',   cat: 'Na+',  an: 'OH-',   metal: 'Mg', quick: 'NaOH' }
+};
+
+function getCurrentReagent(side) {
+  const st = panelState[side];
+  if (st.tab === 'metal') {
+    const m = METALS.find(x => x.id === st.metal);
+    return { valid: true, kind: 'metal', formula: m.id, display: m.label, state: 's', metalId: m.id, color: m.color, desc: `0.1 mol → 1 ${m.id}(s)` };
+  }
+  if (st.tab === 'quick') {
+    const q = QUICK_REAGENTS.find(x => x.key === st.quick);
+    return buildIonicReagent(q.cat, q.an, !!q.forceAq);
+  }
+  return buildIonicReagent(st.cat, st.an, false);
+}
+
+function renderPanel(side) {
+  const container = document.getElementById(side === 'left' ? 'cardLeft' : 'cardRight');
+  const st = panelState[side];
+  const reagent = getCurrentReagent(side);
+
+  let addButtonsHtml = '';
+  if (!reagent.valid) {
+    addButtonsHtml = `<button class="add-btn" disabled>Unavailable Reagent</button>`;
+  } else if (reagent.kind === 'water') {
+    addButtonsHtml = `<button class="add-btn mol1" onclick="triggerAdd('${side}', 1)">+ H₂O(l)</button>`;
+  } else {
+    addButtonsHtml = `
+      <button class="add-btn mol1" onclick="triggerAdd('${side}', 1)">+ 0.1 mol</button>
+      <button class="add-btn" onclick="triggerAdd('${side}', 2)">+ 0.2 mol</button>
+      <button class="add-btn excess" onclick="triggerAdd('${side}', 6)">+ Excess (0.6 mol)</button>
+    `;
+  }
+
+  let bodyHtml = '';
+  if (st.tab === 'builder') {
+    bodyHtml = `
+      <div class="sec-title">Cations (+)</div>
+      <div class="pill-grid">
+        ${CATIONS.map(c => `<button class="ion-pill ${st.cat === c.id ? 'selected' : ''}" onclick="selectBuilderIon('${side}','cat','${c.id}')">${c.label}</button>`).join('')}
+      </div>
+      <div class="sec-title">Anions (−)</div>
+      <div class="pill-grid">
+        ${ANIONS.map(a => `<button class="ion-pill ${st.an === a.id ? 'selected' : ''}" onclick="selectBuilderIon('${side}','an','${a.id}')">${a.label}</button>`).join('')}
+      </div>
+    `;
+  } else if (st.tab === 'metal') {
+    bodyHtml = `
+      <div class="sec-title">Metals (s)</div>
+      <div class="pill-grid">
+        ${METALS.map(m => `<button class="ion-pill ${st.metal === m.id ? 'selected' : ''}" onclick="selectMetal('${side}','${m.id}')">${m.label}</button>`).join('')}
+      </div>
+    `;
+  } else {
+    bodyHtml = `
+      <div class="sec-title">Common Acids &amp; Alkalis</div>
+      <div class="pill-grid">
+        ${QUICK_REAGENTS.map(q => `<button class="ion-pill ${st.quick === q.key ? 'selected' : ''}" onclick="selectQuick('${side}','${q.key}')">${q.title}</button>`).join('')}
+      </div>
+    `;
+  }
+
+  container.innerHTML = `
+    <div class="card-header">
+      <span class="beaker-tag ${side === 'right' ? 'right' : ''}">${side === 'left' ? 'Left Beaker • Reagent A' : 'Right Beaker • Reagent B'}</span>
+      <span class="mole-rule-tag">0.1 mol = 1 particle</span>
+    </div>
+    <div class="formula-preview">
+      <div>
+        <div class="formula-main">${reagent.display}</div>
+        <div class="formula-meta">${reagent.valid ? reagent.desc : 'Unavailable'}</div>
+      </div>
+      <div class="color-dot" style="background:${reagent.color || '#cbd5e1'}"></div>
+    </div>
+    <div class="warn-note" style="display:${reagent.valid ? 'none' : 'block'}">
+      ⚠️ ${reagent.reason || ''}
+    </div>
+    <div class="add-btn-group">${addButtonsHtml}</div>
+    <div class="tabs">
+      <button class="tab-btn ${st.tab === 'builder' ? 'active' : ''}" onclick="switchTab('${side}','builder')">Ionic Builder</button>
+      <button class="tab-btn ${st.tab === 'metal' ? 'active' : ''}" onclick="switchTab('${side}','metal')">Metals</button>
+      <button class="tab-btn ${st.tab === 'quick' ? 'active' : ''}" onclick="switchTab('${side}','quick')">Acids / Alkalis</button>
+    </div>
+    ${bodyHtml}
+  `;
+
+  if (window.sceneReady) updateSideBeakerVisuals(side, reagent);
+}
+
+window.switchTab = (side, tab) => { panelState[side].tab = tab; renderPanel(side); };
+window.selectBuilderIon = (side, type, id) => { panelState[side][type] = id; renderPanel(side); };
+window.selectMetal = (side, id) => { panelState[side].metal = id; renderPanel(side); };
+window.selectQuick = (side, key) => { panelState[side].quick = key; renderPanel(side); };
+
+function updateHUDFromState(chemState) {
+  document.getElementById('chemEqText').textContent  = chemState.chemEq  || '—';
+  document.getElementById('ionicEqText').textContent = chemState.ionicEq || '—';
+
+  const aqEntries = Object.entries(chemState.aq).filter(([,v]) => v > 0);
+  document.getElementById('invAq').textContent = aqEntries.length
+    ? aqEntries.map(([k, v]) => `${SPECIES_VISUALS[k]?.label || k} (${(v * 0.1).toFixed(1)} mol)`).join(', ')
+    : (chemState.volumeMl > 0.1 ? 'Pure H₂O(l)' : 'None');
+
+  const solidEntries = chemState.solids.filter(s => s.units > 0);
+  document.getElementById('invSolid').textContent = solidEntries.length
+    ? solidEntries.map(s => `${s.formula}(s)${s.coatedBy ? ' [coated by ' + s.coatedBy + ']' : ''} (${(s.units * 0.1).toFixed(1)} mol)`).join(', ')
+    : 'None';
+
+  const gasEntries = Object.entries(chemState.gases).filter(([,v]) => v > 0);
+  document.getElementById('invGas').textContent = gasEntries.length
+    ? gasEntries.map(([g, v]) => `${g}(g) (${(v * 0.1).toFixed(1)} mol)`).join(', ')
+    : 'None';
+}
+
+/* =========================================================================
+   4. HD RETINA BABYLON.JS SCENE + ZERO-LAG 60FPS REUSABLE REPLAY ENGINE
+   ========================================================================= */
+const canvas = document.getElementById('renderCanvas');
+const labelLayer = document.getElementById('labelLayer');
+const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, antialias: true });
+engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2.5));
+
+let scene, camera, showLabels = true, showEquations = true;
+const sphereMatCache = {};
+const beakerRefs = {};
+
+let aqActors = [];
+let solidActors = [];
+let gasBubbles = [];
+let activeFlashes = [];
+let reactionGroups = [];
+let pendingChoreoStages = [];
+const sidePreviewMeshes = { left: [], right: [] };
+let uidCounter = 1;
+
+// Event-Driven 60fps DVR State
+let simSpeed = 1.0;
+let isPaused = false;
+let isScrubbing = false;
+let playbackMode = 'live';
+let isRecordingReaction = false;
+let postSettleTimer = 0;
+let recordedTimeSec = 0;
+let dvrFrames = [];
+let dvrChapters = [];
+let replayCursor = 0.0;
+
+// Reusable Object Pools for ZERO-ALLOCATION 60fps Replay
+const replaySpherePool = [];
+const replayPolyPool = [];
+
+function createDomLabel(text, extraClass = '') {
+  const el = document.createElement('div');
+  el.className = 'p-tag ' + extraClass;
+  el.textContent = text;
+  if (!showLabels) el.style.display = 'none';
+  labelLayer.appendChild(el);
+  return el;
+}
+
+function getSphereMat(hexColor, isMetallic = false, alpha = 1.0) {
+  const key = `${hexColor}_${isMetallic ? 'M' : 'S'}_${alpha}`;
+  if (sphereMatCache[key]) return sphereMatCache[key];
+  const mat = new BABYLON.StandardMaterial('mat_' + key, scene);
+  const c = BABYLON.Color3.FromHexString(hexColor);
+  mat.diffuseColor = c;
+  mat.specularColor = isMetallic ? new BABYLON.Color3(0.95, 0.95, 0.98) : new BABYLON.Color3(0.55, 0.55, 0.6);
+  mat.specularPower = isMetallic ? 64 : 36;
+  mat.emissiveColor = c.scale(0.22);
+  mat.alpha = alpha;
+  sphereMatCache[key] = mat;
+  return mat;
+}
+
+function buildGlassBeaker(name, x, radius, height) {
+  const glassMat = new BABYLON.StandardMaterial(name + 'GlassMat', scene);
+  glassMat.diffuseColor = new BABYLON.Color3(0.78, 0.90, 1.0);
+  glassMat.specularColor = new BABYLON.Color3(1.0, 1.0, 1.0);
+  glassMat.specularPower = 96;
+  glassMat.alpha = 0.16;
+  glassMat.backFaceCulling = false;
+  glassMat.separateCullingPass = true;
+
+  const wall = BABYLON.MeshBuilder.CreateCylinder(name + 'Wall', {
+    diameter: radius * 2, height: height, tessellation: 64, cap: BABYLON.Mesh.NO_CAP
+  }, scene);
+  wall.position.set(x, height / 2, 0);
+  wall.material = glassMat;
+  wall.renderingGroupId = 1;
+
+  const base = BABYLON.MeshBuilder.CreateCylinder(name + 'Base', {
+    diameter: radius * 2.02, height: 0.08, tessellation: 64
+  }, scene);
+  base.position.set(x, 0.04, 0);
+  base.material = glassMat;
+  base.renderingGroupId = 1;
+
+  const rim = BABYLON.MeshBuilder.CreateTorus(name + 'Rim', {
+    diameter: radius * 2, thickness: 0.06, tessellation: 64
+  }, scene);
+  rim.position.set(x, height, 0);
+  const rimMat = new BABYLON.StandardMaterial(name + 'RimMat', scene);
+  rimMat.diffuseColor = new BABYLON.Color3(0.7, 0.88, 1.0);
+  rimMat.emissiveColor = new BABYLON.Color3(0.2, 0.35, 0.5);
+  rimMat.alpha = 0.60;
+  rim.material = rimMat;
+  rim.renderingGroupId = 1;
+
+  const liqMat = new BABYLON.StandardMaterial(name + 'LiqMat', scene);
+  liqMat.diffuseColor = new BABYLON.Color3(0.75, 0.92, 1.0);
+  liqMat.emissiveColor = new BABYLON.Color3(0.06, 0.14, 0.22);
+  liqMat.alpha = 0.26;
+  liqMat.backFaceCulling = false;
+
+  const liquid = BABYLON.MeshBuilder.CreateCylinder(name + 'Liq', {
+    diameter: radius * 1.93, height: 1.0, tessellation: 64
+  }, scene);
+  liquid.position.set(x, 0.5, 0);
+  liquid.material = liqMat;
+  liquid.isVisible = false;
+  liquid.renderingGroupId = 1;
+
+  return {
+    x, radius, height, liquid, liqMat,
+    liqHeight: 0, targetHeight: 0,
+    targetColor: new BABYLON.Color3(0.75, 0.92, 1.0),
+    targetAlpha: 0.24
+  };
+}
+
+function createScene() {
+  scene = new BABYLON.Scene(engine);
+  scene.clearColor = new BABYLON.Color4(0.035, 0.063, 0.115, 1.0);
+
+  camera = new BABYLON.ArcRotateCamera('cam', -Math.PI / 2, Math.PI / 2.42, 14.0, new BABYLON.Vector3(0, 1.62, 0), scene);
+  camera.attachControl(canvas, true);
+  camera.lowerRadiusLimit = 7.0;
+  camera.upperRadiusLimit = 21;
+  camera.lowerBetaLimit = 0.32;
+  camera.upperBetaLimit = Math.PI / 2.02;
+  camera.wheelPrecision = 28;
+  camera.pinchPrecision = 45;
+
+  const hemi = new BABYLON.HemisphericLight('hemi', new BABYLON.Vector3(0, 1, 0), scene);
+  hemi.intensity = 0.92;
+  hemi.groundColor = new BABYLON.Color3(0.18, 0.24, 0.36);
+
+  const dir = new BABYLON.DirectionalLight('dir', new BABYLON.Vector3(-0.45, -0.85, 0.5), scene);
+  dir.intensity = 0.75;
+
+  const bench = BABYLON.MeshBuilder.CreateBox('bench', { width: 24, height: 0.4, depth: 11 }, scene);
+  bench.position.y = -0.21;
+  const benchMat = new BABYLON.StandardMaterial('benchMat', scene);
+  benchMat.diffuseColor = new BABYLON.Color3(0.08, 0.12, 0.20);
+  benchMat.specularColor = new BABYLON.Color3(0.1, 0.14, 0.22);
+  bench.material = benchMat;
+
+  beakerRefs.left  = buildGlassBeaker('left',  -4.65, 1.15, 2.7);
+  beakerRefs.main  = buildGlassBeaker('main',   0.0,  1.88, 3.85);
+  beakerRefs.right = buildGlassBeaker('right',  4.65, 1.15, 2.7);
+
+  window.sceneReady = true;
+  renderPanel('left');
+  renderPanel('right');
+  updateHUDFromState(mainBeaker);
+
+  captureDvrSnapshot();
+
+  scene.registerBeforeRender(() => {
+    const rawDt = Math.min(0.04, engine.getDeltaTime() * 0.001);
+    animateSidePreviews(rawDt);
+
+    if (playbackMode === 'live') {
+      const effDt = isPaused ? 0 : rawDt * simSpeed;
+      if (effDt > 0) {
+        stepSimulation3D(effDt);
+
+        if (isRecordingReaction) {
+          if (isReactionStillAnimating()) {
+            postSettleTimer = 0.65;
+          } else {
+            postSettleTimer -= effDt;
+          }
+          recordedTimeSec += effDt;
+          captureDvrSnapshot();
+          if (postSettleTimer <= 0) {
+            isRecordingReaction = false;
+            syncTimelineBarUI();
+          }
+        }
+      }
+      updateLive2DLabels();
+    } else {
+      if (!isPaused && !isScrubbing && dvrFrames.length > 1) {
+        const totalDur = dvrFrames[dvrFrames.length - 1].timeSec;
+        const curT = getInterpolatedTime(replayCursor);
+        const nextT = curT + rawDt * simSpeed;
+        if (nextT >= totalDur) {
+          exitReplayToLiveAtEnd();
+        } else {
+          replayCursor = findFrameCursorByTime(nextT);
+          renderInterpolatedReplay(replayCursor);
+        }
+      } else {
+        updateReplay2DLabelsOnly();
+      }
+    }
+  });
+
+  return scene;
+}
+
+function isReactionStillAnimating() {
+  if (pendingChoreoStages.length > 0 || reactionGroups.length > 0 || gasBubbles.length > 0 || activeFlashes.length > 0) return true;
+  if (aqActors.some(a => a.state === 'entry')) return true;
+  if (solidActors.some(s => s.entryMode || BABYLON.Vector3.DistanceSquared(s.mesh.position, s.targetPos) > 0.004)) return true;
+  return false;
+}
+
+/* =========================================================================
+   5. ZERO-GC OBJECT-POOLED 60FPS DVR RECORDER & INTERPOLATED SCRUBBER
+   ========================================================================= */
+function cloneChemState() {
+  return {
+    volumeMl: mainBeaker.volumeMl,
+    aq: { ...mainBeaker.aq },
+    solids: mainBeaker.solids.map(s => ({ ...s })),
+    gases: { ...mainBeaker.gases },
+    counterAnion: mainBeaker.counterAnion,
+    counterCation: mainBeaker.counterCation,
+    chemEq: mainBeaker.chemEq,
+    ionicEq: mainBeaker.ionicEq
+  };
+}
+
+function captureDvrSnapshot() {
+  const mb = beakerRefs.main;
+  const items = [];
+
+  for (const a of aqActors) {
+    if (a.entryT < 0) continue;
+    const vis = SPECIES_VISUALS[a.species] || { label: a.species, color: '#fff', r: 0.18 };
+    items.push({
+      uid: a.uid, isMetal: false,
+      x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z,
+      color: vis.color, diam: vis.r * 2.15, alpha: 1.0, coatedBy: null,
+      label: vis.label, tagClass: '', yOff: 0.23
+    });
+  }
+  for (const s of solidActors) {
+    if (s.entryMode && s.entryT < 0) continue;
+    items.push({
+      uid: s.uid, isMetal: s.isMetal,
+      x: s.mesh.position.x, y: s.mesh.position.y, z: s.mesh.position.z,
+      color: s.color, diam: 0.34, alpha: 1.0, coatedBy: s.coatedBy,
+      label: s.dom ? s.dom.textContent : null,
+      tagClass: s.coatedBy ? 'coat-tag' : 'solid-tag', yOff: 0.28
+    });
+  }
+  for (const g of gasBubbles) {
+    items.push({
+      uid: g.uid, isMetal: false,
+      x: g.mesh.position.x, y: g.mesh.position.y, z: g.mesh.position.z,
+      color: '#e0f2fe', diam: 0.22, alpha: 0.60, coatedBy: null,
+      label: g.dom ? g.dom.textContent : 'Gas',
+      tagClass: 'gas-tag', yOff: 0.20
+    });
+  }
+
+  dvrFrames.push({
+    timeSec: recordedTimeSec,
+    chem: cloneChemState(),
+    liqH: mb.liqHeight,
+    targetH: mb.targetHeight,
+    liqCol: [mb.liqMat.diffuseColor.r, mb.liqMat.diffuseColor.g, mb.liqMat.diffuseColor.b],
+    liqAlpha: mb.liqMat.alpha,
+    items
+  });
+
+  if (dvrFrames.length > 7200) {
+    dvrFrames.shift();
+    dvrChapters.forEach(c => c.frameIdx = Math.max(0, c.frameIdx - 1));
+  }
+
+  replayCursor = dvrFrames.length - 1;
+  syncTimelineBarUI();
+}
+
+function getInterpolatedTime(cursor) {
+  if (dvrFrames.length === 0) return 0;
+  const i0 = Math.max(0, Math.min(dvrFrames.length - 1, Math.floor(cursor)));
+  const i1 = Math.min(dvrFrames.length - 1, i0 + 1);
+  const f = cursor - i0;
+  return BABYLON.Scalar.Lerp(dvrFrames[i0].timeSec, dvrFrames[i1].timeSec, f);
+}
+
+function findFrameCursorByTime(targetT) {
+  if (dvrFrames.length <= 1) return 0;
+  let lo = 0, hi = dvrFrames.length - 1;
+  while (lo < hi - 1) {
+    const mid = (lo + hi) >> 1;
+    if (dvrFrames[mid].timeSec <= targetT) lo = mid;
+    else hi = mid;
+  }
+  const dt = dvrFrames[hi].timeSec - dvrFrames[lo].timeSec;
+  const frac = dt > 1e-6 ? Math.max(0, Math.min(1, (targetT - dvrFrames[lo].timeSec) / dt)) : 0;
+  return lo + frac;
+}
+
+function acquirePoolItem(pool, isPoly, idx) {
+  while (pool.length <= idx) {
+    const mesh = isPoly
+      ? BABYLON.MeshBuilder.CreatePolyhedron('rPoly_' + pool.length, { type: 1, size: 0.17 }, scene)
+      : BABYLON.MeshBuilder.CreateSphere('rSph_' + pool.length, { diameter: 1.0, segments: 22 }, scene);
+    mesh.renderingGroupId = 1;
+    mesh.isVisible = false;
+
+    const coatMesh = BABYLON.MeshBuilder.CreateSphere('rCoat_' + pool.length, { diameter: 1.3, segments: 18 }, scene);
+    coatMesh.material = getSphereMat('#f8fafc', false, 0.55);
+    coatMesh.parent = mesh;
+    coatMesh.renderingGroupId = 1;
+    coatMesh.isVisible = false;
+
+    const dom = createDomLabel('');
+    dom.style.display = 'none';
+    pool.push({ mesh, coatMesh, dom, yOff: 0.23, active: false });
+  }
+  return pool[idx];
+}
+
+function hideAllReplayPools() {
+  for (const p of replaySpherePool) {
+    p.active = false; p.mesh.isVisible = false; p.coatMesh.isVisible = false; p.dom.style.display = 'none';
+  }
+  for (const p of replayPolyPool) {
+    p.active = false; p.mesh.isVisible = false; p.coatMesh.isVisible = false; p.dom.style.display = 'none';
+  }
+}
+
+function renderInterpolatedReplay(cursor) {
+  if (dvrFrames.length === 0) return;
+  const i0 = Math.max(0, Math.min(dvrFrames.length - 1, Math.floor(cursor)));
+  const i1 = Math.min(dvrFrames.length - 1, i0 + 1);
+  const frac = cursor - i0;
+
+  const f0 = dvrFrames[i0];
+  const f1 = dvrFrames[i1];
+
+  const nextMap = new Map();
+  for (const it of f1.items) nextMap.set(it.uid, it);
+
+  const mb = beakerRefs.main;
+  mb.liqHeight = BABYLON.Scalar.Lerp(f0.liqH, f1.liqH, frac);
+  if (mb.liqHeight < 0.05) {
+    mb.liquid.isVisible = false;
+  } else {
+    mb.liquid.isVisible = true;
+    mb.liquid.scaling.y = mb.liqHeight;
+    mb.liquid.position.y = 0.06 + mb.liqHeight / 2;
+    mb.liqMat.diffuseColor.set(
+      BABYLON.Scalar.Lerp(f0.liqCol[0], f1.liqCol[0], frac),
+      BABYLON.Scalar.Lerp(f0.liqCol, f1.liqCol, frac),
+      BABYLON.Scalar.Lerp(f0.liqCol, f1.liqCol, frac)
+    );
+    mb.liqMat.alpha = BABYLON.Scalar.Lerp(f0.liqAlpha, f1.liqAlpha, frac);
+  }
+
+  updateHUDFromState(f0.chem);
+
+  let sphIdx = 0, polyIdx = 0;
+  for (const it of f0.items) {
+    const nxt = nextMap.get(it.uid);
+    const x = nxt ? BABYLON.Scalar.Lerp(it.x, nxt.x, frac) : it.x;
+    const y = nxt ? BABYLON.Scalar.Lerp(it.y, nxt.y, frac) : it.y;
+    const z = nxt ? BABYLON.Scalar.Lerp(it.z, nxt.z, frac) : it.z;
+
+    const slot = it.isMetal
+      ? acquirePoolItem(replayPolyPool, true, polyIdx++)
+      : acquirePoolItem(replaySpherePool, false, sphIdx++);
+
+    slot.active = true;
+    slot.mesh.isVisible = true;
+    slot.mesh.position.set(x, y, z);
+    if (!it.isMetal) {
+      slot.mesh.scaling.set(it.diam, it.diam, it.diam);
+    }
+    slot.mesh.material = getSphereMat(it.color, it.isMetal, it.alpha);
+    slot.coatMesh.isVisible = !!it.coatedBy;
+    slot.yOff = it.yOff;
+
+    if (it.label) {
+      slot.dom.textContent = it.label;
+      slot.dom.className = 'p-tag ' + it.tagClass;
+      slot.dom.style.display = showLabels ? 'block' : 'none';
+    } else {
+      slot.dom.style.display = 'none';
+    }
+  }
+
+  for (let k = sphIdx; k < replaySpherePool.length; k++) {
+    const p = replaySpherePool[k];
+    p.active = false; p.mesh.isVisible = false; p.coatMesh.isVisible = false; p.dom.style.display = 'none';
+  }
+  for (let k = polyIdx; k < replayPolyPool.length; k++) {
+    const p = replayPolyPool[k];
+    p.active = false; p.mesh.isVisible = false; p.coatMesh.isVisible = false; p.dom.style.display = 'none';
+  }
+
+  updateReplay2DLabelsOnly();
+  syncTimelineBarUI();
+}
+
+function setLiveActorsVisible(vis) {
+  for (const a of aqActors) {
+    a.mesh.isVisible = vis && a.entryT >= 0;
+    if (a.dom) a.dom.style.display = (vis && showLabels && a.entryT >= 0) ? 'block' : 'none';
+  }
+  for (const s of solidActors) {
+    const ok = vis && (!s.entryMode || s.entryT >= 0);
+    s.mesh.isVisible = ok;
+    if (s.coatMesh) s.coatMesh.isVisible = ok;
+    if (s.dom) s.dom.style.display = (ok && showLabels) ? 'block' : 'none';
+  }
+  for (const g of gasBubbles) {
+    g.mesh.isVisible = vis;
+    if (g.dom) g.dom.style.display = (vis && showLabels) ? 'block' : 'none';
+  }
+}
+
+function enterReplayModeAt(cursorVal) {
+  if (dvrFrames.length === 0) return;
+  playbackMode = 'replay';
+  setLiveActorsVisible(false);
+  replayCursor = Math.max(0, Math.min(dvrFrames.length - 1, cursorVal));
+  renderInterpolatedReplay(replayCursor);
+}
+
+function exitReplayToLiveAtEnd() {
+  hideAllReplayPools();
+  playbackMode = 'live';
+  replayCursor = Math.max(0, dvrFrames.length - 1);
+  updateHUDFromState(mainBeaker);
+  setLiveActorsVisible(true);
+  syncTimelineBarUI();
+}
+
+function restoreLiveWorldFromReplayNode() {
+  const idx = Math.max(0, Math.min(dvrFrames.length - 1, Math.round(replayCursor)));
+  const frame = dvrFrames[idx];
+  hideAllReplayPools();
+  playbackMode = 'live';
+  if (!frame) return;
+
+  dvrFrames = dvrFrames.slice(0, idx + 1);
+  dvrChapters = dvrChapters.filter(c => c.frameIdx <= idx);
+  recordedTimeSec = frame.timeSec;
+
+  pendingChoreoStages = [];
+  reactionGroups = [];
+  while (aqActors.length) removeAqActor(aqActors[0]);
+  while (solidActors.length) removeSolidActor(solidActors[0]);
+  while (gasBubbles.length) { const g = gasBubbles.pop(); g.mesh.dispose(); g.dom.remove(); }
+
+  mainBeaker.volumeMl = frame.chem.volumeMl;
+  mainBeaker.aq = { ...frame.chem.aq };
+  mainBeaker.solids = frame.chem.solids.map(s => ({ ...s }));
+  mainBeaker.gases = { ...frame.chem.gases };
+  mainBeaker.counterAnion = frame.chem.counterAnion;
+  mainBeaker.counterCation = frame.chem.counterCation;
+  mainBeaker.chemEq = frame.chem.chemEq;
+  mainBeaker.ionicEq = frame.chem.ionicEq;
+
+  beakerRefs.main.liqHeight = frame.liqH;
+  beakerRefs.main.targetHeight = frame.targetH;
+  reconcileBeakerActorsExact();
+  syncTimelineBarUI();
+}
+
+function syncTimelineBarUI() {
+  const slider = document.getElementById('timelineRange');
+  const maxIdx = Math.max(0, dvrFrames.length - 1);
+  slider.max = maxIdx;
+  const curIdx = playbackMode === 'live' ? maxIdx : replayCursor;
+  slider.value = curIdx;
+
+  const pct = maxIdx > 0 ? (curIdx / maxIdx) * 100 : 100;
+  slider.style.background = `linear-gradient(to right, #ef4444 0%, #ef4444 ${pct}%, rgba(148,163,184,0.32) ${pct}%, rgba(148,163,184,0.32) 100%)`;
+
+  const curT = getInterpolatedTime(curIdx);
+  const totT = dvrFrames[maxIdx] ? dvrFrames[maxIdx].timeSec : 0;
+  document.getElementById('timeReadout').textContent = `${curT.toFixed(1)}s / ${totT.toFixed(1)}s`;
+
+  const pill = document.getElementById('statusPill');
+  if (playbackMode === 'replay') {
+    pill.className = 'status-pill replay';
+    pill.textContent = isPaused ? '⏸ Replay Paused' : '⏪ Replaying';
+  } else if (isRecordingReaction) {
+    pill.className = 'status-pill recording';
+    pill.textContent = '● Reacting...';
+  } else {
+    pill.className = 'status-pill';
+    pill.textContent = totT > 0 ? '✓ Reaction Complete' : '✓ Ready';
+  }
+
+  const wrap = document.getElementById('chapterTicks');
+  const denom = Math.max(1, maxIdx);
+  wrap.innerHTML = dvrChapters.map(ch => {
+    const leftPct = Math.min(100, Math.max(0, (ch.frameIdx / denom) * 100));
+    return `<div class="chap-dot" style="left:${leftPct}%" data-tip="${ch.label}" onclick="jumpToFrame(${ch.frameIdx})"></div>`;
+  }).join('');
+}
+
+window.jumpToFrame = function(idx) {
+  isPaused = true;
+  document.getElementById('playPauseBtn').textContent = '▶ Play';
+  enterReplayModeAt(idx);
+};
+
+window.setSimSpeed = function(spd) {
+  simSpeed = spd;
+  document.getElementById('speedRange').value = spd;
+  document.getElementById('speedVal').textContent = spd.toFixed(2) + '×';
+  document.querySelectorAll('.spd-chip').forEach(btn => {
+    const v = parseFloat(btn.textContent);
+    btn.classList.toggle('active', Math.abs(v - spd) < 0.03);
+  });
+};
+
+/* =========================================================================
+   6. EXACT 1-TO-1 PARTICLE SPAWNING & MULTI-STAGE COLLISION CHOREOGRAPHY
+   ========================================================================= */
+function evalQuadBezier(p0, p1, p2, t) {
+  const u = 1 - t;
+  return new BABYLON.Vector3(
+    u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+    u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
+    u * u * p0.z + 2 * u * t * p1.z + t * t * p2.z
+  );
+}
+
+function spawnAqParticle(species, fromSide = null, customStartPos = null, delay = 0) {
+  const vis = SPECIES_VISUALS[species] || { label: species, color: '#ffffff', r: 0.18 };
+  const mesh = BABYLON.MeshBuilder.CreateSphere('ion_' + (uidCounter++), {
+    diameter: vis.r * 2.15, segments: 24
+  }, scene);
+  mesh.material = getSphereMat(vis.color, false);
+  mesh.renderingGroupId = 1;
+
+  const b = beakerRefs.main;
+  const maxR = b.radius * 0.72;
+  const ang = Math.random() * Math.PI * 2;
+  const rad = Math.sqrt(Math.random()) * maxR;
+  const liqTop = Math.max(0.85, b.targetHeight || 1.2);
+  const enterPos = new BABYLON.Vector3(
+    Math.cos(ang) * rad,
+    0.45 + Math.random() * Math.max(0.3, liqTop - 0.65),
+    Math.sin(ang) * rad
+  );
+
+  let state = 'swim';
+  let startPos = enterPos.clone();
+  let ctrlPos = enterPos.clone();
+
+  if (customStartPos) {
+    mesh.position.copyFrom(customStartPos);
+  } else if (fromSide) {
+    const srcX = fromSide === 'left' ? -4.4 : 4.4;
+    startPos = new BABYLON.Vector3(srcX + (Math.random() - 0.5) * 0.35, 2.85 + Math.random() * 0.25, (Math.random() - 0.5) * 0.35);
+    ctrlPos  = new BABYLON.Vector3((fromSide === 'left' ? -0.85 : 0.85), 4.65 + Math.random() * 0.25, (Math.random() - 0.5) * 0.3);
+    mesh.position.copyFrom(startPos);
+    state = 'entry';
+    if (delay > 0) mesh.isVisible = false;
+  } else {
+    mesh.position.copyFrom(enterPos);
+  }
+
+  const dom = createDomLabel(vis.label);
+  if (delay > 0) dom.style.display = 'none';
+
+  const actor = {
+    uid: uidCounter++, species, mesh, dom,
+    vx: (Math.random() - 0.5) * 0.90,
+    vy: (Math.random() - 0.5) * 0.60,
+    vz: (Math.random() - 0.5) * 0.90,
+    state, entryT: -delay, startPos, ctrlPos, enterPos,
+    inGroup: false
+  };
+  aqActors.push(actor);
+  return actor;
+}
+
+function assignSolidMoundPositions() {
+  const active = solidActors.filter(s => !s.removing);
+  active.forEach((s, idx) => {
+    const layer = Math.floor(idx / 9);
+    const idxInLayer = idx % 9;
+    const r = idxInLayer === 0 ? 0 : (0.28 + Math.sqrt(idxInLayer) * 0.32);
+    const theta = idx * 2.39996;
+    const tx = Math.cos(theta) * Math.min(r, beakerRefs.main.radius * 0.68);
+    const tz = Math.sin(theta) * Math.min(r, beakerRefs.main.radius * 0.68);
+    const ty = 0.20 + layer * 0.26;
+    s.targetPos = new BABYLON.Vector3(tx, ty, tz);
+  });
+}
+
+function spawnSolidParticle(formula, color, isMetal, coatedBy = null, startPos = null, fromSide = null, delay = 0) {
+  const mesh = isMetal
+    ? BABYLON.MeshBuilder.CreatePolyhedron('sol_' + (uidCounter++), { type: 1, size: 0.17 }, scene)
+    : BABYLON.MeshBuilder.CreateSphere('sol_' + (uidCounter++), { diameter: 0.34, segments: 22 }, scene);
+  mesh.material = getSphereMat(color, isMetal);
+  mesh.renderingGroupId = 1;
+
+  let entryMode = false, p0 = null, p1 = null, p2 = null;
+  if (fromSide) {
+    const srcX = fromSide === 'left' ? -4.4 : 4.4;
+    p0 = new BABYLON.Vector3(srcX + (Math.random() - 0.5) * 0.3, 2.85, (Math.random() - 0.5) * 0.3);
+    p1 = new BABYLON.Vector3(fromSide === 'left' ? -0.8 : 0.8, 4.65, (Math.random() - 0.5) * 0.3);
+    p2 = new BABYLON.Vector3((Math.random() - 0.5) * 0.7, 2.1, (Math.random() - 0.5) * 0.7);
+    mesh.position.copyFrom(p0);
+    entryMode = true;
+    if (delay > 0) mesh.isVisible = false;
+  } else if (startPos) {
+    mesh.position.copyFrom(startPos);
+  } else {
+    mesh.position.set((Math.random() - 0.5) * 0.7, 0.28, (Math.random() - 0.5) * 0.7);
+  }
+
+  let coatMesh = null;
+  if (coatedBy) {
+    coatMesh = BABYLON.MeshBuilder.CreateSphere('coat_' + (uidCounter++), { diameter: 0.44, segments: 20 }, scene);
+    coatMesh.material = getSphereMat('#f8fafc', false, 0.54);
+    coatMesh.parent = mesh;
+    coatMesh.renderingGroupId = 1;
+  }
+
+  const sActor = {
+    uid: uidCounter++, formula, color, isMetal, coatedBy,
+    mesh, coatMesh, dom: null,
+    entryMode, entryT: -delay, p0, p1, p2,
+    targetPos: new BABYLON.Vector3(0, 0.2, 0),
+    removing: false
+  };
+  solidActors.push(sActor);
+  assignSolidMoundPositions();
+  return sActor;
+}
+
+function removeAqActor(a) {
+  if (!a) return;
+  if (a.mesh) a.mesh.dispose();
+  if (a.dom) a.dom.remove();
+  const idx = aqActors.indexOf(a);
+  if (idx !== -1) aqActors.splice(idx, 1);
+}
+
+function removeSolidActor(s) {
+  if (!s) return;
+  if (s.coatMesh) s.coatMesh.dispose();
+  if (s.mesh) s.mesh.dispose();
+  if (s.dom) s.dom.remove();
+  const idx = solidActors.indexOf(s);
+  if (idx !== -1) solidActors.splice(idx, 1);
+}
+
+function spawnGasBubble(gasLabel, originPos) {
+  const mesh = BABYLON.MeshBuilder.CreateSphere('bub_' + (uidCounter++), { diameter: 0.22, segments: 18 }, scene);
+  mesh.material = getSphereMat('#e0f2fe', false, 0.60);
+  mesh.renderingGroupId = 1;
+  mesh.position.copyFrom(originPos);
+  const dom = createDomLabel(gasLabel, 'gas-tag');
+  gasBubbles.push({
+    uid: uidCounter++, mesh, dom,
+    vx: (Math.random() - 0.5) * 0.35,
+    vy: 1.05 + Math.random() * 0.40,
+    vz: (Math.random() - 0.5) * 0.35
+  });
+}
+
+function spawnCollisionFlash(pos, hexColor) {
+  const flash = BABYLON.MeshBuilder.CreateSphere('fl', { diameter: 0.26, segments: 16 }, scene);
+  const mat = new BABYLON.StandardMaterial('flMat', scene);
+  mat.emissiveColor = BABYLON.Color3.FromHexString(hexColor || '#ffffff');
+  mat.alpha = 0.85;
+  mat.disableLighting = true;
+  flash.material = mat;
+  flash.position.copyFrom(pos);
+  flash.renderingGroupId = 1;
+  activeFlashes.push({ mesh: flash, mat, t: 0 });
+}
+
+function flushAllChoreoAndGroups() {
+  while (reactionGroups.length > 0 || pendingChoreoStages.length > 0) {
+    while (reactionGroups.length > 0) {
+      const g = reactionGroups.shift();
+      g.onComplete(g.fallbackPt || new BABYLON.Vector3(0, 0.9, 0), true);
+    }
+    if (pendingChoreoStages.length > 0) {
+      dispatchExactChoreography(pendingChoreoStages.shift());
+    }
+  }
+  // Ensure any staggered entry particles from prior clicks are visible inside the beaker
+  for (const a of aqActors) {
+    if (a.state === 'entry') {
+      a.entryT = 1; a.state = 'swim'; a.mesh.position.copyFrom(a.enterPos);
+      a.mesh.isVisible = true;
+      if (a.dom && showLabels) a.dom.style.display = 'block';
+    }
+  }
+  for (const s of solidActors) {
+    if (s.entryMode) {
+      s.entryT = 1; s.entryMode = false; s.mesh.position.copyFrom(s.targetPos);
+      s.mesh.isVisible = true;
+      if (s.dom && showLabels) s.dom.style.display = 'block';
+    }
+  }
+}
+
+function updateBeakerLiquidTarget() {
+  const b = beakerRefs.main;
+  if (mainBeaker.volumeMl <= 0.1) {
+    b.targetHeight = 0;
+    return;
+  }
+  b.targetHeight = Math.min(b.height * 0.84, 0.80 + (mainBeaker.volumeMl / 120) * (b.height * 0.64));
+  if (getAqInt('[Cu(NH3)4]2+') > 0) {
+    b.targetColor = new BABYLON.Color3(0.08, 0.24, 0.88);
+    b.targetAlpha = 0.48;
+  } else if (getAqInt('Cu2+') > 0) {
+    b.targetColor = new BABYLON.Color3(0.22, 0.66, 0.98);
+    b.targetAlpha = 0.34;
+  } else if (getAqInt('Fe2+') > 0) {
+    b.targetColor = new BABYLON.Color3(0.48, 0.86, 0.54);
+    b.targetAlpha = 0.30;
+  } else {
+    b.targetColor = new BABYLON.Color3(0.76, 0.92, 1.0);
+    b.targetAlpha = 0.24;
+  }
+}
+
+function refreshSolidLabelsAndCoats() {
+  const formulas = new Set(solidActors.map(s => s.formula));
+  for (const form of formulas) {
+    const stateEntry = mainBeaker.solids.find(s => s.formula === form);
+    const list = solidActors.filter(sa => sa.formula === form && !sa.removing);
+    list.forEach((sa, idx) => {
+      if (stateEntry && stateEntry.coatedBy && !sa.coatMesh) {
+        sa.coatedBy = stateEntry.coatedBy;
+        sa.coatMesh = BABYLON.MeshBuilder.CreateSphere('coat_' + (uidCounter++), { diameter: 0.44, segments: 20 }, scene);
+        sa.coatMesh.material = getSphereMat('#f8fafc', false, 0.55);
+        sa.coatMesh.parent = sa.mesh;
+        sa.coatMesh.renderingGroupId = 1;
+      }
+      const coatedName = sa.coatedBy || (stateEntry && stateEntry.coatedBy);
+      const txt = coatedName ? `${form}(s) [coated by ${coatedName}]` : `${form}(s)`;
+      if (idx < 6) {
+        if (!sa.dom) sa.dom = createDomLabel(txt, coatedName ? 'coat-tag' : 'solid-tag');
+        else {
+          sa.dom.textContent = txt;
+          sa.dom.className = 'p-tag ' + (coatedName ? 'coat-tag' : 'solid-tag');
+        }
+        if (sa.entryMode && sa.entryT < 0) sa.dom.style.display = 'none';
+      } else if (sa.dom) {
+        sa.dom.remove();
+        sa.dom = null;
+      }
+    });
+  }
+}
+
+function reconcileBeakerActorsExact() {
+  updateBeakerLiquidTarget();
+  if (reactionGroups.length > 0 || pendingChoreoStages.length > 0) return;
+
+  const allSpecies = new Set([
+    ...Object.keys(mainBeaker.aq),
+    ...aqActors.map(a => a.species)
+  ]);
+
+  for (const sp of allSpecies) {
+    const targetN = Math.min(36, getAqInt(sp));
+    const list = aqActors.filter(a => a.species === sp);
+    if (list.length < targetN) {
+      const need = targetN - list.length;
+      for (let i = 0; i < need; i++) spawnAqParticle(sp, null, null, 0);
+    } else if (list.length > targetN) {
+      const drop = list.length - targetN;
+      for (let i = 0; i < drop; i++) removeAqActor(list[list.length - 1 - i]);
+    }
+  }
+
+  const currentFormulas = new Set([
+    ...mainBeaker.solids.map(s => s.formula),
+    ...solidActors.map(sa => sa.formula)
+  ]);
+
+  for (const form of currentFormulas) {
+    const stateEntry = mainBeaker.solids.find(s => s.formula === form);
+    const targetS = stateEntry ? Math.min(36, stateEntry.units) : 0;
+    const existingS = solidActors.filter(sa => sa.formula === form);
+    if (stateEntry && existingS.length < targetS) {
+      const need = targetS - existingS.length;
+      for (let i = 0; i < need; i++) {
+        spawnSolidParticle(form, stateEntry.color, stateEntry.isMetal, stateEntry.coatedBy, null, null, 0);
+      }
+    } else if (existingS.length > targetS) {
+      const drop = existingS.length - targetS;
+      for (let i = 0; i < drop; i++) removeSolidActor(existingS[existingS.length - 1 - i]);
+    }
+  }
+  refreshSolidLabelsAndCoats();
+  assignSolidMoundPositions();
+}
+
+window.triggerAdd = function(side, moleUnits) {
+  const r = getCurrentReagent(side);
+  if (!r.valid) return;
+
+  if (playbackMode === 'replay') {
+    restoreLiveWorldFromReplayNode();
+  }
+  if (isPaused) {
+    isPaused = false;
+    document.getElementById('playPauseBtn').textContent = '⏸ Pause';
+  }
+
+  flushAllChoreoAndGroups();
+  reconcileBeakerActorsExact();
+
+  const molStr = r.kind === 'water' ? 'H₂O' : `${(moleUnits * 0.1).toFixed(1)} mol ${r.display}`;
+  dvrChapters.push({
+    frameIdx: Math.max(0, dvrFrames.length - 1),
+    timeSec: recordedTimeSec,
+    label: `+ ${molStr}`
+  });
+
+  isRecordingReaction = true;
+  postSettleTimer = 1.1;
+
+  if (r.anId && ['Cl-','Br-','I-','NO3-','SO42-'].includes(r.anId)) mainBeaker.counterAnion = r.anId;
+  if (r.catId && ['K+','Na+','NH4+'].includes(r.catId)) mainBeaker.counterCation = r.catId;
+
+  // Spawn exact 1-to-1 stoichiometric particles pouring over the rim!
+  if (r.kind === 'water') {
+    mainBeaker.volumeMl = Math.min(120, mainBeaker.volumeMl + 15);
+  } else if (r.kind === 'nh3') {
+    mainBeaker.volumeMl = Math.min(120, Math.max(22, mainBeaker.volumeMl + moleUnits * 4));
+    addAqInt('NH3', moleUnits);
+    for (let i = 0; i < moleUnits; i++) {
+      spawnAqParticle('NH3', side, null, i * 0.06);
+    }
+  } else if (r.kind === 'metal') {
+    if (mainBeaker.volumeMl === 0) mainBeaker.volumeMl = 18;
+    addSolidInt({ formula: r.metalId, catId: r.metalId, anId: null, catCount: 1, anCount: 0, isMetal: true, units: moleUnits, color: r.color });
+    for (let i = 0; i < moleUnits; i++) {
+      spawnSolidParticle(r.metalId, r.color, true, null, null, side, i * 0.07);
+    }
+    refreshSolidLabelsAndCoats();
+  } else if (r.state === 'aq') {
+    mainBeaker.volumeMl = Math.min(120, Math.max(22, mainBeaker.volumeMl + moleUnits * 4));
+    addAqInt(r.catId, moleUnits * r.catCount);
+    addAqInt(r.anId,  moleUnits * r.anCount);
+    for (let u = 0; u < moleUnits; u++) {
+      for (let c = 0; c < r.catCount; c++) {
+        spawnAqParticle(r.catId, side, null, u * 0.08 + c * 0.02);
+      }
+      for (let a = 0; a < r.anCount; a++) {
+        spawnAqParticle(r.anId, side, null, u * 0.08 + 0.03 + a * 0.02);
+      }
+    }
+  } else {
+    if (mainBeaker.volumeMl === 0) mainBeaker.volumeMl = 18;
+    addSolidInt({ formula: r.formula, catId: r.catId, anId: r.anId, catCount: r.catCount, anCount: r.anCount, isMetal: false, units: moleUnits, color: r.color });
+    for (let i = 0; i < moleUnits; i++) {
+      spawnSolidParticle(r.formula, r.color, false, null, null, side, i * 0.07);
+    }
+    refreshSolidLabelsAndCoats();
+  }
+
+  updateBeakerLiquidTarget();
+
+  const stages = solveExactChemistryStages();
+  if (stages.length > 0) {
+    pendingChoreoStages.push(...stages);
+    dispatchExactChoreography(pendingChoreoStages.shift());
+  }
+  updateHUDFromState(mainBeaker);
+  captureDvrSnapshot();
+};
+
+function claimFreeIon(species) {
+  let a = aqActors.find(x => x.species === species && !x.inGroup && x.state === 'swim');
+  if (!a) a = aqActors.find(x => x.species === species && !x.inGroup);
+  if (a) a.inGroup = true;
+  return a;
+}
+
+function dispatchExactChoreography(choreoList) {
+  for (const ch of choreoList) {
+    if (ch.type === 'ionCollide') {
+      const actors = ch.reactants.map(sp => claimFreeIon(sp)).filter(Boolean);
+      const fb = new BABYLON.Vector3((Math.random() - 0.5) * 1.1, 0.95, (Math.random() - 0.5) * 1.1);
+      reactionGroups.push({
+        actors, targetSolids: [], age: 0, fallbackPt: fb,
+        onComplete: (pt, instant) => {
+          if (!instant) spawnCollisionFlash(pt, ch.flashColor);
+          actors.forEach(removeAqActor);
+          for (const outSp of ch.releaseIons) {
+            spawnAqParticle(outSp, null, pt.add(new BABYLON.Vector3((Math.random()-0.5)*0.15, 0.05, (Math.random()-0.5)*0.15)), 0);
+          }
+          if (ch.solidOut) {
+            spawnSolidParticle(ch.solidOut.formula, ch.solidOut.color, ch.solidOut.isMetal, null, pt.clone(), null, 0);
+            refreshSolidLabelsAndCoats();
+          }
+          if (ch.gas && !instant) {
+            for (let g = 0; g < ch.gasCount; g++) {
+              spawnGasBubble(ch.gas, pt.add(new BABYLON.Vector3((Math.random()-0.5)*0.18, g * 0.12, (Math.random()-0.5)*0.18)));
+            }
+          }
+        }
+      });
+    } else if (ch.type === 'solidDissolve') {
+      const actors = ch.attackIons.map(sp => claimFreeIon(sp)).filter(Boolean);
+      const sol = solidActors.find(s => s.formula === ch.solidFormula && !s.removing);
+      if (sol) sol.removing = true;
+      const fb = sol ? sol.targetPos.clone() : new BABYLON.Vector3(0, 0.25, 0);
+      reactionGroups.push({
+        actors, targetSolids: sol ? [sol] : [], age: 0, fallbackPt: fb,
+        onComplete: (pt, instant) => {
+          if (!instant) spawnCollisionFlash(pt, '#93c5fd');
+          actors.forEach(removeAqActor);
+          if (sol) removeSolidActor(sol);
+          ch.releaseIons.forEach((outSp, idx) => {
+            spawnAqParticle(outSp, null, pt.add(new BABYLON.Vector3((idx - 0.5)*0.14, 0.18, (Math.random()-0.5)*0.14)), 0);
+          });
+          if (ch.gas && !instant) {
+            for (let g = 0; g < ch.gasCount; g++) {
+              spawnGasBubble(ch.gas, pt.add(new BABYLON.Vector3((Math.random()-0.5)*0.2, 0.15 + g * 0.14, (Math.random()-0.5)*0.2)));
+            }
+          }
+          refreshSolidLabelsAndCoats();
+          assignSolidMoundPositions();
+        }
+      });
+    } else if (ch.type === 'passivate') {
+      const actors = ch.attackIons.map(sp => claimFreeIon(sp)).filter(Boolean);
+      const sol = solidActors.find(s => s.formula === ch.solidFormula);
+      const fb = sol ? sol.targetPos.clone() : new BABYLON.Vector3(0, 0.25, 0);
+      reactionGroups.push({
+        actors, targetSolids: sol ? [sol] : [], age: 0, fallbackPt: fb,
+        onComplete: (pt, instant) => {
+          if (!instant) {
+            spawnCollisionFlash(pt, '#fbbf24');
+            if (ch.gas) spawnGasBubble(ch.gas, pt.add(new BABYLON.Vector3(0, 0.22, 0)));
+          }
+          actors.forEach(removeAqActor);
+          refreshSolidLabelsAndCoats();
+        }
+      });
+    } else if (ch.type === 'displace') {
+      const actors = ch.attackIons.map(sp => claimFreeIon(sp)).filter(Boolean);
+      const sols = [];
+      for (let i = 0; i < ch.solidConsume; i++) {
+        const s = solidActors.find(x => x.formula === ch.solidFormula && !x.removing);
+        if (s) { s.removing = true; sols.push(s); }
+      }
+      const fb = sols[0] ? sols[0].targetPos.clone() : new BABYLON.Vector3(0, 0.25, 0);
+      reactionGroups.push({
+        actors, targetSolids: sols, age: 0, fallbackPt: fb,
+        onComplete: (pt, instant) => {
+          if (!instant) spawnCollisionFlash(pt, ch.depositMetal.color);
+          actors.forEach(removeAqActor);
+          sols.forEach(removeSolidActor);
+          ch.releaseIons.forEach((outSp, idx) => {
+            spawnAqParticle(outSp, null, pt.add(new BABYLON.Vector3(idx * 0.14, 0.22, 0)), 0);
+          });
+          for (let d = 0; d < ch.depositCount; d++) {
+            spawnSolidParticle(ch.depositMetal.id, ch.depositMetal.color, true, null, pt.add(new BABYLON.Vector3(d * 0.15, 0.05, 0)), null, 0);
+          }
+          refreshSolidLabelsAndCoats();
+          assignSolidMoundPositions();
+        }
+      });
+    }
+  }
+}
+
+/* =========================================================================
+   7. 60FPS PHYSICS STEPPER
+   ========================================================================= */
+function stepSimulation3D(dt) {
+  const mb = beakerRefs.main;
+  mb.liqHeight = BABYLON.Scalar.Lerp(mb.liqHeight, mb.targetHeight, Math.min(1, dt * 6.0));
+  if (mb.liqHeight < 0.05) {
+    mb.liquid.isVisible = false;
+  } else {
+    mb.liquid.isVisible = true;
+    mb.liquid.scaling.y = mb.liqHeight;
+    mb.liquid.position.y = 0.06 + mb.liqHeight / 2;
+    mb.liqMat.diffuseColor = BABYLON.Color3.Lerp(mb.liqMat.diffuseColor, mb.targetColor, Math.min(1, dt * 4.5));
+    mb.liqMat.alpha = BABYLON.Scalar.Lerp(mb.liqMat.alpha, mb.targetAlpha, Math.min(1, dt * 4.5));
+  }
+
+  for (let i = activeFlashes.length - 1; i >= 0; i--) {
+    const fl = activeFlashes[i];
+    fl.t += dt * 3.8;
+    const sc = 1 + fl.t * 2.1;
+    fl.mesh.scaling.set(sc, sc, sc);
+    fl.mat.alpha = Math.max(0, 0.85 * (1 - fl.t));
+    if (fl.t >= 1) {
+      fl.mesh.dispose();
+      fl.mat.dispose();
+      activeFlashes.splice(i, 1);
+    }
+  }
+
+  const maxR = mb.radius * 0.78;
+  const topY = Math.max(0.7, mb.liqHeight - 0.12);
+  const botY = solidActors.length > 0 ? 0.52 : 0.26;
+
+  for (const a of aqActors) {
+    if (a.state === 'entry') {
+      const prevT = a.entryT;
+      a.entryT += dt * 1.90;
+      if (a.entryT < 0) continue;
+      if (prevT < 0 && a.entryT >= 0) {
+        a.mesh.isVisible = true;
+        if (a.dom && showLabels) a.dom.style.display = 'block';
+      }
+      if (a.entryT >= 1) {
+        a.mesh.position.copyFrom(a.enterPos);
+        a.state = 'swim';
+      } else {
+        a.mesh.position.copyFrom(evalQuadBezier(a.startPos, a.ctrlPos, a.enterPos, a.entryT));
+      }
+    } else if (!a.inGroup) {
+      a.mesh.position.x += a.vx * dt;
+      a.mesh.position.y += a.vy * dt;
+      a.mesh.position.z += a.vz * dt;
+
+      const rXZ = Math.hypot(a.mesh.position.x, a.mesh.position.z);
+      if (rXZ > maxR) {
+        const nx = a.mesh.position.x / rXZ, nz = a.mesh.position.z / rXZ;
+        a.mesh.position.x = nx * maxR;
+        a.mesh.position.z = nz * maxR;
+        const dot = a.vx * nx + a.vz * nz;
+        if (dot > 0) { a.vx -= 2 * dot * nx; a.vz -= 2 * dot * nz; }
+      }
+      if (a.mesh.position.y > topY) { a.mesh.position.y = topY; a.vy = -Math.abs(a.vy); }
+      if (a.mesh.position.y < botY) { a.mesh.position.y = botY; a.vy = Math.abs(a.vy); }
+
+      if (a.species === 'H+') {
+        for (const s of solidActors) {
+          if (s.coatedBy) {
+            const dVec = a.mesh.position.subtract(s.mesh.position);
+            if (dVec.length() < 0.52) {
+              const n = dVec.normalize();
+              a.vx = n.x * 1.2; a.vy = Math.abs(n.y) * 1.1 + 0.3; a.vz = n.z * 1.2;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  let anyFinished = false;
+  for (let i = reactionGroups.length - 1; i >= 0; i--) {
+    const grp = reactionGroups[i];
+    if (grp.actors.some(a => a.state === 'entry')) continue;
+    if (grp.targetSolids.some(s => s.entryMode)) continue;
+
+    grp.age += dt;
+    let meetPt;
+    if (grp.targetSolids.length > 0 && solidActors.includes(grp.targetSolids[0])) {
+      meetPt = grp.targetSolids[0].mesh.position.clone();
+    } else if (grp.actors.length > 0) {
+      meetPt = new BABYLON.Vector3(0, 0, 0);
+      grp.actors.forEach(a => meetPt.addInPlace(a.mesh.position));
+      meetPt.scaleInPlace(1 / grp.actors.length);
+      meetPt.y = Math.max(0.55, Math.min(topY, meetPt.y));
+    } else {
+      meetPt = grp.fallbackPt;
+    }
+
+    let maxDist = 0;
+    for (const a of grp.actors) {
+      const diff = meetPt.subtract(a.mesh.position);
+      const d = diff.length();
+      if (d > maxDist) maxDist = d;
+      if (d > 0.02) {
+        a.mesh.position.addInPlace(diff.normalize().scale(Math.min(d, 2.8 * dt)));
+      }
+    }
+
+    if (maxDist < 0.22 || grp.age > 2.5) {
+      reactionGroups.splice(i, 1);
+      grp.onComplete(meetPt, false);
+      anyFinished = true;
+    }
+  }
+
+  if (anyFinished && reactionGroups.length === 0) {
+    if (pendingChoreoStages.length > 0) {
+      dispatchExactChoreography(pendingChoreoStages.shift());
+    } else {
+      reconcileBeakerActorsExact();
+    }
+  }
+
+  for (const s of solidActors) {
+    if (s.entryMode) {
+      const prevT = s.entryT;
+      s.entryT += dt * 1.95;
+      if (s.entryT < 0) continue;
+      if (prevT < 0 && s.entryT >= 0) {
+        s.mesh.isVisible = true;
+        if (s.dom && showLabels) s.dom.style.display = 'block';
+      }
+      if (s.entryT >= 1) {
+        s.mesh.position.copyFrom(s.p2);
+        s.entryMode = false;
+      } else {
+        s.mesh.position.copyFrom(evalQuadBezier(s.p0, s.p1, s.p2, s.entryT));
+      }
+    } else {
+      const diff = s.targetPos.subtract(s.mesh.position);
+      const dist = diff.length();
+      if (dist > 0.012) {
+        const fallSpeed = s.mesh.position.y > s.targetPos.y + 0.25 ? 2.5 : 1.7;
+        s.mesh.position.addInPlace(diff.scale(Math.min(1, fallSpeed * dt * 2.1)));
+      }
+    }
+  }
+
+  const popY = Math.max(1.2, mb.liqHeight + 0.12);
+  for (let i = gasBubbles.length - 1; i >= 0; i--) {
+    const g = gasBubbles[i];
+    g.mesh.position.x += (g.vx + Math.sin(recordedTimeSec * 7.5 + i) * 0.25) * dt;
+    g.mesh.position.y += g.vy * dt;
+    g.mesh.position.z += g.vz * dt;
+    if (g.mesh.position.y >= popY) {
+      spawnCollisionFlash(g.mesh.position, '#e0f2fe');
+      g.mesh.dispose();
+      g.dom.remove();
+      gasBubbles.splice(i, 1);
+    }
+  }
+}
+
+function animateSidePreviews(rawDt) {
+  for (const side of ['left', 'right']) {
+    const sb = beakerRefs[side];
+    sb.liqHeight = BABYLON.Scalar.Lerp(sb.liqHeight, sb.targetHeight, Math.min(1, rawDt * 6.0));
+    if (sb.liqHeight < 0.05) {
+      sb.liquid.isVisible = false;
+    } else {
+      sb.liquid.isVisible = true;
+      sb.liquid.scaling.y = sb.liqHeight;
+      sb.liquid.position.y = 0.06 + sb.liqHeight / 2;
+      sb.liqMat.diffuseColor = BABYLON.Color3.Lerp(sb.liqMat.diffuseColor, sb.targetColor, Math.min(1, rawDt * 5));
+      sb.liqMat.alpha = BABYLON.Scalar.Lerp(sb.liqMat.alpha, sb.targetAlpha, Math.min(1, rawDt * 5));
+    }
+
+    for (const p of sidePreviewMeshes[side]) {
+      if (!p.swim) continue;
+      p.mesh.position.x += p.vx * rawDt;
+      p.mesh.position.y += p.vy * rawDt;
+      p.mesh.position.z += p.vz * rawDt;
+      const dx = p.mesh.position.x - sb.x;
+      const rXZ = Math.hypot(dx, p.mesh.position.z);
+      if (rXZ > sb.radius * 0.68) { p.vx = -p.vx; p.vz = -p.vz; }
+      if (p.mesh.position.y > sb.liqHeight - 0.15 || p.mesh.position.y < 0.28) p.vy = -p.vy;
+    }
+  }
+}
+
+function projectWorldToDom(worldPos, yOffset, dom, transform, viewport) {
+  if (!dom || dom.style.display === 'none') return;
+  const p = BABYLON.Vector3.Project(
+    worldPos.add(new BABYLON.Vector3(0, yOffset, 0)),
+    BABYLON.Matrix.IdentityReadOnly,
+    transform,
+    viewport
+  );
+  if (p.z < 0 || p.z > 1) {
+    dom.style.opacity = '0';
+  } else {
+    dom.style.opacity = '1';
+    dom.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+  }
+}
+
+function updateLive2DLabels() {
+  if (!showLabels) return;
+  const transform = scene.getTransformMatrix();
+  const viewport = camera.viewport.toGlobal(canvas.clientWidth, canvas.clientHeight);
+
+  for (const a of aqActors) {
+    if (a.entryT >= 0) projectWorldToDom(a.mesh.position, 0.23, a.dom, transform, viewport);
+  }
+  for (const s of solidActors) {
+    if (s.dom && (!s.entryMode || s.entryT >= 0)) projectWorldToDom(s.mesh.position, 0.28, s.dom, transform, viewport);
+  }
+  for (const g of gasBubbles) projectWorldToDom(g.mesh.position, 0.20, g.dom, transform, viewport);
+  for (const side of ['left', 'right']) {
+    for (const p of sidePreviewMeshes[side]) if (p.dom) projectWorldToDom(p.mesh.position, 0.22, p.dom, transform, viewport);
+  }
+}
+
+function updateReplay2DLabelsOnly() {
+  if (!showLabels) return;
+  const transform = scene.getTransformMatrix();
+  const viewport = camera.viewport.toGlobal(canvas.clientWidth, canvas.clientHeight);
+
+  for (const p of replaySpherePool) {
+    if (p.active) projectWorldToDom(p.mesh.position, p.yOff, p.dom, transform, viewport);
+  }
+  for (const p of replayPolyPool) {
+    if (p.active) projectWorldToDom(p.mesh.position, p.yOff, p.dom, transform, viewport);
+  }
+  for (const side of ['left', 'right']) {
+    for (const p of sidePreviewMeshes[side]) if (p.dom) projectWorldToDom(p.mesh.position, 0.22, p.dom, transform, viewport);
+  }
+}
+
+// Side Beaker Preview shows exact 1 formula unit (0.1 mol) ion ratio!
+function updateSideBeakerVisuals(side, reagent) {
+  for (const p of sidePreviewMeshes[side]) {
+    p.mesh.dispose();
+    if (p.dom) p.dom.remove();
+  }
+  sidePreviewMeshes[side] = [];
+
+  const sb = beakerRefs[side];
+  if (!reagent.valid) {
+    sb.targetHeight = 0;
+    return;
+  }
+
+  if (reagent.state === 's') {
+    sb.targetHeight = 0;
+    const m = reagent.kind === 'metal'
+      ? BABYLON.MeshBuilder.CreatePolyhedron('sp', { type: 1, size: 0.16 }, scene)
+      : BABYLON.MeshBuilder.CreateSphere('sp', { diameter: 0.32, segments: 20 }, scene);
+    m.material = getSphereMat(reagent.color, reagent.kind === 'metal');
+    m.renderingGroupId = 1;
+    m.position.set(sb.x, 0.20, 0);
+    const dom = createDomLabel(reagent.display, 'solid-tag');
+    sidePreviewMeshes[side].push({ mesh: m, dom, swim: false });
+  } else {
+    sb.targetHeight = 1.45;
+    sb.targetColor = BABYLON.Color3.FromHexString(reagent.color || '#bae6fd');
+    sb.targetAlpha = reagent.catId === 'Cu2+' ? 0.36 : 0.24;
+
+    if (reagent.kind === 'water') return;
+    const ions = [];
+    if (reagent.kind === 'nh3') {
+      ions.push('NH3');
+    } else {
+      for (let c = 0; c < reagent.catCount; c++) ions.push(reagent.catId);
+      for (let a = 0; a < reagent.anCount;  a++) ions.push(reagent.anId);
+    }
+    ions.forEach((sp) => {
+      const vis = SPECIES_VISUALS[sp] || { label: sp, color: '#fff', r: 0.16 };
+      const m = BABYLON.MeshBuilder.CreateSphere('sp', { diameter: vis.r * 2.0, segments: 20 }, scene);
+      m.material = getSphereMat(vis.color, false);
+      m.renderingGroupId = 1;
+      m.position.set(sb.x + (Math.random() - 0.5) * 0.85, 0.45 + Math.random() * 0.70, (Math.random() - 0.5) * 0.85);
+      const dom = createDomLabel(vis.label);
+      sidePreviewMeshes[side].push({
+        mesh: m, dom, swim: true,
+        vx: (Math.random() - 0.5) * 0.55,
+        vy: (Math.random() - 0.5) * 0.40,
+        vz: (Math.random() - 0.5) * 0.55
+      });
+    });
+  }
+}
+
+/* =========================================================================
+   8. PLAYER BAR & HUD CONTROLS
+   ========================================================================= */
+const timelineRange = document.getElementById('timelineRange');
+timelineRange.addEventListener('pointerdown', () => { isScrubbing = true; });
+window.addEventListener('pointerup', () => { isScrubbing = false; });
+
+timelineRange.addEventListener('input', (e) => {
+  const idx = parseFloat(e.target.value);
+  if (idx >= dvrFrames.length - 1) {
+    exitReplayToLiveAtEnd();
+  } else {
+    enterReplayModeAt(idx);
+  }
+});
+
+document.getElementById('playPauseBtn').addEventListener('click', (e) => {
+  if (playbackMode === 'live' && !isRecordingReaction && dvrFrames.length > 1) {
+    isPaused = false;
+    e.target.textContent = '⏸ Pause';
+    const lastChap = dvrChapters.length > 0 ? dvrChapters[dvrChapters.length - 1].frameIdx : 0;
+    enterReplayModeAt(lastChap);
+    return;
+  }
+  isPaused = !isPaused;
+  e.target.textContent = isPaused ? '▶ Play' : '⏸ Pause';
+  syncTimelineBarUI();
+});
+
+document.getElementById('prevStepBtn').addEventListener('click', () => {
+  if (dvrChapters.length === 0) {
+    enterReplayModeAt(0);
+    return;
+  }
+  const cur = playbackMode === 'live' ? dvrFrames.length - 1 : replayCursor;
+  let targetChap = dvrChapters[0];
+  for (const ch of dvrChapters) {
+    if (ch.frameIdx < cur - 8) targetChap = ch;
+  }
+  isPaused = false;
+  document.getElementById('playPauseBtn').textContent = '⏸ Pause';
+  enterReplayModeAt(targetChap.frameIdx);
+});
+
+document.getElementById('endStepBtn').addEventListener('click', () => {
+  isPaused = false;
+  document.getElementById('playPauseBtn').textContent = '⏸ Pause';
+  exitReplayToLiveAtEnd();
+});
+
+document.getElementById('speedRange').addEventListener('input', (e) => {
+  window.setSimSpeed(parseFloat(e.target.value));
+});
+
+document.getElementById('toggleEqBtn').addEventListener('click', (e) => {
+  showEquations = !showEquations;
+  e.target.textContent = `Equations: ${showEquations ? 'ON' : 'OFF'}`;
+  document.getElementById('eqPanel').style.display = showEquations ? 'block' : 'none';
+});
+
+document.getElementById('toggleLabelsBtn').addEventListener('click', (e) => {
+  showLabels = !showLabels;
+  e.target.textContent = `Labels: ${showLabels ? 'ON' : 'OFF'}`;
+  document.querySelectorAll('.p-tag').forEach(el => {
+    if (!showLabels) el.style.display = 'none';
+  });
+  if (showLabels) {
+    if (playbackMode === 'live') setLiveActorsVisible(true);
+    else renderInterpolatedReplay(replayCursor);
+    for (const side of ['left','right']) {
+      for (const p of sidePreviewMeshes[side]) if (p.dom) p.dom.style.display = 'block';
+    }
+  }
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  hideAllReplayPools();
+  playbackMode = 'live';
+  isRecordingReaction = false;
+  isPaused = false;
+  document.getElementById('playPauseBtn').textContent = '⏸ Pause';
+  pendingChoreoStages = [];
+  reactionGroups = [];
+
+  mainBeaker.volumeMl = 0;
+  mainBeaker.aq = {};
+  mainBeaker.solids = [];
+  mainBeaker.gases = {};
+  mainBeaker.chemEq = '—';
+  mainBeaker.ionicEq = '—';
+
+  while (aqActors.length) removeAqActor(aqActors[0]);
+  while (solidActors.length) removeSolidActor(solidActors[0]);
+  while (gasBubbles.length) {
+    const g = gasBubbles.pop();
+    g.mesh.dispose(); g.dom.remove();
+  }
+  beakerRefs.main.targetHeight = 0;
+  beakerRefs.main.liqHeight = 0;
+  beakerRefs.main.liquid.isVisible = false;
+
+  recordedTimeSec = 0;
+  dvrFrames = [];
+  dvrChapters = [];
+  captureDvrSnapshot();
+  updateHUDFromState(mainBeaker);
+});
+
+createScene();
+engine.runRenderLoop(() => scene.render());
+window.addEventListener('resize', () => {
+  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2.5));
+  engine.resize();
+});
+</script>
+</body>
+</html>
